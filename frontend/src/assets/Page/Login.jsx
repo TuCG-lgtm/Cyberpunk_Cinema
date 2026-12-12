@@ -186,7 +186,7 @@ function Login() {
           style={{ clipPath: cut(28) }}
         >
           {/* Image panel */}
-          <div className="relative hidden md:block bg-black">
+          <div className="login-art relative hidden md:block bg-black">
             <img
               src={HERO}
               alt="Samurai"

@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useContext, useEffect, useLayoutEffect, useState } from "react";
+import { startLightTheme } from "./lightTheme";
 
 const ThemeContext = createContext();
 export const useTheme = () => useContext(ThemeContext);
@@ -20,6 +21,8 @@ export function ThemeProvider({ children }) {
     root.style.colorScheme = theme;
     localStorage.setItem(KEY, theme);
   }, [theme]);
+
+  useLayoutEffect(() => (theme === "light" ? startLightTheme() : undefined), [theme]);
 
   const toggleTheme = () => setTheme((t) => (t === "dark" ? "light" : "dark"));
 

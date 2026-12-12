@@ -163,7 +163,7 @@ function CyberCity() {
         @media (prefers-reduced-motion:reduce){.cc-car{display:none}}
       `}</style>
 
-      <svg className="absolute inset-0 h-full w-full" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMax slice">
+      <svg className="cc-city absolute inset-0 h-full w-full" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMax slice">
         <defs>
           <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stopColor="#05030f" />

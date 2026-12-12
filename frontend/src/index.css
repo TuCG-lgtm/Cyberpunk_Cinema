@@ -51,66 +51,13 @@ body {
   transition: background-color 0.25s ease, color 0.25s ease;
 }
 
-/* ============================================================
-   LIGHT THEME
-   The app is written with dark Tailwind classes (bg-gray-950,
-   text-white, …). Rather than rewrite every component, light mode
-   remaps those same classes. Add `class="light"` on <html> and the
-   whole site flips. Handled by ThemeContext.
-   ============================================================ */
-html.light body {
-  background-color: #f6f7f9;
-  color: #111827;
-}
-
-/* backgrounds: dark greys -> light greys */
-html.light .bg-black { background-color: #ffffff !important; }
-html.light .bg-gray-950 { background-color: #f6f7f9 !important; }
-html.light .bg-gray-900 { background-color: #ffffff !important; }
-html.light .bg-gray-800 { background-color: #eef0f3 !important; }
-html.light .bg-gray-700 { background-color: #dfe3e8 !important; }
-html.light .bg-gray-900\/60,
-html.light .bg-gray-950\/60,
-html.light .bg-gray-950\/50 { background-color: #ffffff !important; }
-
 /* gradients used on page shells */
-html.light .bg-gradient-to-b.from-gray-900,
-html.light .bg-gradient-to-b.from-\[\#0f0f0f\] {
-  background-image: none !important;
-  background-color: #f6f7f9 !important;
-}
 
 /* text */
-html.light .text-white { color: #111827 !important; }
-html.light .text-gray-300 { color: #374151 !important; }
-html.light .text-gray-400 { color: #4b5563 !important; }
-html.light .text-gray-500 { color: #6b7280 !important; }
-html.light .text-gray-600 { color: #6b7280 !important; }
 
 /* borders */
-html.light .border-gray-800 { border-color: #e5e7eb !important; }
-html.light .border-gray-700 { border-color: #d1d5db !important; }
-html.light .border-gray-600 { border-color: #cbd5e1 !important; }
 
 /* hovers */
-html.light .hover\:bg-gray-800:hover { background-color: #e5e7eb !important; }
-html.light .hover\:bg-gray-700:hover { background-color: #d1d5db !important; }
-html.light .hover\:bg-gray-600:hover { background-color: #cbd5e1 !important; }
-
-/* cards / panels get a soft shadow instead of relying on contrast */
-html.light .rounded-2xl.border,
-html.light .rounded-xl.border {
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
-}
-
-/* gradient-clipped headings: darken the gradient so they stay readable */
-html.light .bg-clip-text.from-red-500 { --tw-gradient-from: #dc2626 !important; }
-html.light .bg-clip-text.to-purple-500 { --tw-gradient-to: #7c3aed !important; }
-
-/* the seat map screen glow is too strong on white */
-html.light .shadow-\[0_0_40px_10px_rgba\(239\,68\,68\,0\.4\)\] {
-  box-shadow: 0 0 30px 6px rgba(239, 68, 68, 0.25) !important;
-}
 
 /* keep the ticket readable when printing */
 @media print {
@@ -149,66 +96,13 @@ body {
   transition: background-color 0.25s ease, color 0.25s ease;
 }
 
-/* ============================================================
-   LIGHT THEME
-   The app is written with dark Tailwind classes (bg-gray-950,
-   text-white, …). Rather than rewrite every component, light mode
-   remaps those same classes. Add `class="light"` on <html> and the
-   whole site flips. Handled by ThemeContext.
-   ============================================================ */
-html.light body {
-  background-color: #f6f7f9;
-  color: #111827;
-}
-
-/* backgrounds: dark greys -> light greys */
-html.light .bg-black { background-color: #ffffff !important; }
-html.light .bg-gray-950 { background-color: #f6f7f9 !important; }
-html.light .bg-gray-900 { background-color: #ffffff !important; }
-html.light .bg-gray-800 { background-color: #eef0f3 !important; }
-html.light .bg-gray-700 { background-color: #dfe3e8 !important; }
-html.light .bg-gray-900\/60,
-html.light .bg-gray-950\/60,
-html.light .bg-gray-950\/50 { background-color: #ffffff !important; }
-
 /* gradients used on page shells */
-html.light .bg-gradient-to-b.from-gray-900,
-html.light .bg-gradient-to-b.from-\[\#0f0f0f\] {
-  background-image: none !important;
-  background-color: #f6f7f9 !important;
-}
 
 /* text */
-html.light .text-white { color: #111827 !important; }
-html.light .text-gray-300 { color: #374151 !important; }
-html.light .text-gray-400 { color: #4b5563 !important; }
-html.light .text-gray-500 { color: #6b7280 !important; }
-html.light .text-gray-600 { color: #6b7280 !important; }
 
 /* borders */
-html.light .border-gray-800 { border-color: #e5e7eb !important; }
-html.light .border-gray-700 { border-color: #d1d5db !important; }
-html.light .border-gray-600 { border-color: #cbd5e1 !important; }
 
 /* hovers */
-html.light .hover\:bg-gray-800:hover { background-color: #e5e7eb !important; }
-html.light .hover\:bg-gray-700:hover { background-color: #d1d5db !important; }
-html.light .hover\:bg-gray-600:hover { background-color: #cbd5e1 !important; }
-
-/* cards / panels get a soft shadow instead of relying on contrast */
-html.light .rounded-2xl.border,
-html.light .rounded-xl.border {
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
-}
-
-/* gradient-clipped headings: darken the gradient so they stay readable */
-html.light .bg-clip-text.from-red-500 { --tw-gradient-from: #dc2626 !important; }
-html.light .bg-clip-text.to-purple-500 { --tw-gradient-to: #7c3aed !important; }
-
-/* the seat map screen glow is too strong on white */
-html.light .shadow-\[0_0_40px_10px_rgba\(239\,68\,68\,0\.4\)\] {
-  box-shadow: 0 0 30px 6px rgba(239, 68, 68, 0.25) !important;
-}
 
 /* keep the ticket readable when printing */
 @media print {
@@ -218,7 +112,6 @@ html.light .shadow-\[0_0_40px_10px_rgba\(239\,68\,68\,0\.4\)\] {
     color: #000 !important;
   }
 }
-
 
 /* ============================================================
    PRINT — turns the Reports tab into a proper paper document.
@@ -439,7 +332,6 @@ html.light .shadow-\[0_0_40px_10px_rgba\(239\,68\,68\,0\.4\)\] {
   .cp-shine::after, .cp-float, .cp-confetti, .cp-lockpulse, .cp-bar, .cp-ready { animation: none !important; }
 }
 
-
 /* ===== COLLECTION: performance pass =====
    No filters / blend modes / endless animations on the card grid (they made scrolling laggy). */
 .cp-tile {
@@ -465,3 +357,17 @@ html.light .shadow-\[0_0_40px_10px_rgba\(239\,68\,68\,0\.4\)\] {
 @keyframes pf-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes pf-out { from { opacity: 1; } to { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .pf-in, .pf-out { animation-duration: 0.01s; } }
+
+/* White theme: colours are converted by context/lightTheme.js. These cover
+   what it can't reach: text utilities on solid buttons, inline styles and the
+   SVG city behind the login page. */
+html.light :is(.bg-red-500, .bg-red-600, .bg-red-700, .bg-red-800),
+html.light :is(button, a):is([class*="from-red-"], [class*="from-[#"]) { --color-white: #fff; }
+html.light [style^="color: rgb(255, 255, 255)"],
+html.light [style*="; color: rgb(255, 255, 255)"] { color: #16161f !important; }
+/* the login artwork is drawn on black, so its panel stays dark */
+html.light .login-art { --color-black: #000; --color-white: #fff; }
+/* the neon yellow "Legend" rank is set inline */
+html.light [style*="rgb(249, 240, 2)"] { color: #8a7500 !important; }
+html.light .cc-city { filter: invert(1) hue-rotate(180deg); }
+
