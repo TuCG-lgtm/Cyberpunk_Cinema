@@ -18,8 +18,8 @@ body{
   background-color: black;
 }
 *{
-  font-family: "Dangrek", sans-serif;
-  font-weight: 400;
+  font-family: "Mulish", "Noto Sans Khmer", sans-serif;
+  
   font-style: normal;
 }
 
@@ -41,8 +41,8 @@ body{
 }
 
 * {
-  font-family: "Dangrek", sans-serif;
-  font-weight: 400;
+  font-family: "Mulish", "Noto Sans Khmer", sans-serif;
+  
   font-style: normal;
 }
 
@@ -139,8 +139,8 @@ html.light .shadow-\[0_0_40px_10px_rgba\(239\,68\,68\,0\.4\)\] {
 }
 
 * {
-  font-family: "Dangrek", sans-serif;
-  font-weight: 400;
+  font-family: "Mulish", "Noto Sans Khmer", sans-serif;
+  
   font-style: normal;
 }
 
@@ -306,3 +306,162 @@ html.light .shadow-\[0_0_40px_10px_rgba\(239\,68\,68\,0\.4\)\] {
 
 /* letterhead is hidden on screen, shown only on paper */
 .print-header { display: none; }
+/* ===== CYBERPUNK HERO ===== */
+.cp-clip {
+  clip-path: polygon(0 0, calc(100% - 28px) 0, 100% 28px, 100% 100%, 28px 100%, 0 calc(100% - 28px));
+}
+.cp-frame { background: linear-gradient(135deg, #00f0ff, #ff003c 55%, #fcee09); }
+.cp-glow {
+  filter: drop-shadow(0 0 16px rgba(255, 0, 60, 0.35)) drop-shadow(0 0 34px rgba(0, 240, 255, 0.15));
+}
+.cp-scan {
+  background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.18) 0, rgba(0, 0, 0, 0.18) 1px, transparent 1px, transparent 3px);
+  mix-blend-mode: multiply;
+}
+.cp-beam {
+  height: 120px;
+  background: linear-gradient(180deg, transparent, rgba(0, 240, 255, 0.1), transparent);
+  animation: cp-beam 6s linear infinite;
+}
+@keyframes cp-beam { 0% { transform: translateY(-140px); } 100% { transform: translateY(700px); } }
+
+.cp-blink { animation: cp-blink 1.2s steps(2, start) infinite; }
+@keyframes cp-blink { to { opacity: 0.2; } }
+
+.cp-title {
+  text-shadow: 1px 0 rgba(0, 240, 255, 0.6), -1px 0 rgba(255, 0, 60, 0.6);
+  animation: cp-glitch 0.6s steps(2, end) 1;
+}
+@keyframes cp-glitch {
+  0%   { text-shadow: 4px 0 #00f0ff, -4px 0 #ff003c; transform: translate(-3px, 1px); }
+  20%  { text-shadow: -4px 0 #00f0ff, 4px 0 #ff003c; transform: translate(3px, -1px); }
+  40%  { text-shadow: 3px 0 #00f0ff, -3px 0 #ff003c; transform: translate(-2px, 0); }
+  60%  { text-shadow: -2px 0 #00f0ff, 2px 0 #ff003c; transform: translate(2px, 1px); }
+  100% { text-shadow: 1px 0 rgba(0, 240, 255, 0.6), -1px 0 rgba(255, 0, 60, 0.6); transform: translate(0); }
+}
+
+.cp-progress { width: 0; animation: cp-fill 6s linear forwards; }
+@keyframes cp-fill { to { width: 100%; } }
+
+/* Buttons: neon glow + shine sweep on hover, squash + flash on click */
+.cp-btn { position: relative; display: inline-block; transition: transform 0.15s ease, filter 0.25s ease; }
+.cp-btn:hover { transform: translateY(-2px); }
+.cp-btn:active { transform: translateY(1px) scale(0.95); }
+.cp-btn-red:hover { filter: drop-shadow(0 0 14px rgba(255, 0, 60, 0.85)); }
+.cp-btn-cyan:hover { filter: drop-shadow(0 0 14px rgba(0, 240, 255, 0.8)); }
+.cp-btn-face {
+  position: relative; display: flex; align-items: center; justify-content: center; gap: 0.5rem;
+  overflow: hidden; padding: 0.8rem 1.75rem; font-weight: 700; text-transform: uppercase;
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
+  transition: filter 0.15s ease, background-color 0.2s ease;
+}
+.cp-btn-face::before {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.45) 50%, transparent 65%);
+  transform: translateX(-120%); transition: transform 0.6s ease;
+}
+.cp-btn:hover .cp-btn-face::before { transform: translateX(120%); }
+.cp-btn:active .cp-btn-face { filter: brightness(1.5); }
+.cp-ico { transition: transform 0.25s ease; }
+.cp-btn:hover .cp-ico { transform: translateX(4px); }
+/* ===== CYBERPUNK: NOW SHOWING ===== */
+.cp-clip-sm {
+  clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 14px, 100% 100%, 14px 100%, 0 calc(100% - 14px));
+}
+.cp-clip-xs {
+  clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 7px 100%, 0 calc(100% - 7px));
+}
+.cp-grid {
+  background-image:
+    linear-gradient(rgba(0, 240, 255, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0, 240, 255, 0.06) 1px, transparent 1px);
+  background-size: 48px 48px;
+  -webkit-mask-image: linear-gradient(to bottom, #000, transparent 85%);
+  mask-image: linear-gradient(to bottom, #000, transparent 85%);
+}
+.cp-neon { text-shadow: 0 0 8px rgba(255, 0, 60, 0.95), 0 0 20px rgba(255, 0, 60, 0.5); }
+.cp-glitch-hover:hover { animation: cp-glitch 0.6s steps(2, end) 1; }
+
+/* date cards */
+.cp-date { transition: transform 0.15s ease, filter 0.25s ease; }
+.cp-date:hover { transform: translateY(-3px); filter: drop-shadow(0 0 10px rgba(0, 240, 255, 0.55)); }
+.cp-date:active { transform: translateY(1px) scale(0.95); }
+.cp-date-on { filter: drop-shadow(0 0 12px rgba(255, 0, 60, 0.55)); }
+.cp-date-on:hover { filter: drop-shadow(0 0 16px rgba(255, 0, 60, 0.8)); }
+
+/* poster cards */
+.cp-card { transition: transform 0.3s ease, filter 0.3s ease; }
+.cp-card:hover {
+  transform: translateY(-6px);
+  filter: drop-shadow(0 0 14px rgba(0, 240, 255, 0.45)) drop-shadow(0 0 22px rgba(255, 0, 60, 0.35));
+}
+.cp-card:active { transform: translateY(-2px) scale(0.98); }
+.cp-card .cp-card-frame { background: rgba(255, 255, 255, 0.16); transition: background 0.3s ease; }
+.cp-card:hover .cp-card-frame { background: linear-gradient(135deg, #00f0ff, #ff003c 55%, #fcee09); }
+/* ===== CYBERPUNK: COLLECTION ===== */
+.cp-rise { animation: cp-rise 0.5s ease both; }
+@keyframes cp-rise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+.cp-ready { animation: cp-ready 1.6s ease-in-out infinite; }
+@keyframes cp-ready {
+  0%, 100% { filter: drop-shadow(0 0 4px rgba(255, 0, 60, 0.35)); }
+  50% { filter: drop-shadow(0 0 16px rgba(255, 0, 60, 0.9)); }
+}
+.cp-lockpulse { animation: cp-lockpulse 2.4s ease-in-out infinite; }
+@keyframes cp-lockpulse { 0%, 100% { opacity: 0.65; transform: scale(1); } 50% { opacity: 1; transform: scale(1.12); } }
+.cp-bar { background-image: repeating-linear-gradient(115deg, rgba(255,255,255,0.25) 0 6px, transparent 6px 14px); background-size: 28px 100%; animation: cp-bar 1s linear infinite; }
+@keyframes cp-bar { to { background-position: 28px 0; } }
+
+/* ===== COLLECTION: extra motion ===== */
+.cp-shine { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.cp-shine::after {
+  content: ""; position: absolute; top: 0; bottom: 0; width: 45%; left: -60%;
+  background: linear-gradient(105deg, transparent, rgba(255, 255, 255, 0.28), transparent);
+  transform: skewX(-18deg); animation: cp-shine 4.5s ease-in-out infinite;
+}
+@keyframes cp-shine { 0%, 55% { left: -60%; } 100% { left: 130%; } }
+.cp-lockbox:hover .cp-lockpulse { animation: cp-shake 0.45s linear 1; }
+@keyframes cp-shake {
+  0%, 100% { transform: translateX(0) rotate(0); } 20% { transform: translateX(-5px) rotate(-10deg); }
+  40% { transform: translateX(5px) rotate(10deg); } 60% { transform: translateX(-4px) rotate(-6deg); } 80% { transform: translateX(3px) rotate(4deg); }
+}
+.cp-pop { animation: cp-pop 0.6s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
+@keyframes cp-pop { from { opacity: 0; transform: scale(0.6); } to { opacity: 1; transform: none; } }
+.cp-float { position: absolute; bottom: -10px; width: 3px; height: 3px; animation: cp-float linear infinite; }
+@keyframes cp-float { 0% { transform: translateY(0); opacity: 0; } 10% { opacity: 0.9; } 100% { transform: translateY(-620px); opacity: 0; } }
+.cp-confetti { position: absolute; left: 50%; top: 40%; width: 8px; height: 14px; animation: cp-confetti 1.5s ease-out forwards; }
+@keyframes cp-confetti {
+  0% { transform: translate(0, 0) rotate(0); opacity: 1; }
+  100% { transform: translate(var(--dx), var(--dy)) rotate(var(--rot)); opacity: 0; }
+}
+.cp-tick { animation: cp-tick 0.35s ease; }
+@keyframes cp-tick { 0% { transform: scale(1.18); filter: brightness(1.6); } 100% { transform: none; filter: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .cp-shine::after, .cp-float, .cp-confetti, .cp-lockpulse, .cp-bar, .cp-ready { animation: none !important; }
+}
+
+
+/* ===== COLLECTION: performance pass =====
+   No filters / blend modes / endless animations on the card grid (they made scrolling laggy). */
+.cp-tile {
+  transition: transform 0.25s ease;
+  content-visibility: auto;            /* off-screen cards are skipped entirely */
+  contain-intrinsic-size: 330px 400px;
+}
+.cp-tile:hover { transform: translateY(-5px); }
+.cp-tile:active { transform: translateY(-1px) scale(0.98); }
+.cp-tile .cp-tile-frame { background: rgba(255, 255, 255, 0.16); transition: background 0.25s ease; }
+.cp-tile:hover .cp-tile-frame { background: linear-gradient(135deg, #00f0ff, #ff003c 55%, #fcee09); }
+.cp-lockicon { filter: none; transition: transform 0.2s ease; }
+.cp-lockbox:hover .cp-lockicon { animation: cp-shake 0.45s linear 1; }
+.cp-shine::after { animation: none; opacity: 0; }                     /* shine only on hover */
+.cp-lockbox:hover .cp-shine::after { opacity: 1; animation: cp-shine 0.9s ease-out 1; }
+.cp-bar { animation: none; }                                           /* no endless stripe inside glow filters */
+.cp-float { will-change: transform; }
+
+/* ===== PAGE TRANSITIONS =====
+   Opacity only: a transform here would break fixed popups inside pages. */
+.pf-in { animation: pf-in 0.35s ease; }
+.pf-out { animation: pf-out 0.22s ease forwards; pointer-events: none; }
+@keyframes pf-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pf-out { from { opacity: 1; } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .pf-in, .pf-out { animation-duration: 0.01s; } }

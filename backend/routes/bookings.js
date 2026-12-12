@@ -1,14 +1,17 @@
 const express = require('express');
 const { getDb } = require('../db');
-const { auth } = require('../config/auth');
+const { auth, customerOnly } = require('../config/auth');
 const { buildKHQR } = require('../khqr');
+const bakong = require('../bakong');
+const { releaseBooking, expireUnpaid } = require('../bookingLifecycle');
+const { getMembership } = require('../membership');
 
 const router = express.Router();
 
 const rand = (p) => p + Math.random().toString(36).slice(2, 10).toUpperCase();
 
 // POST /api/bookings  { showtimeId, showSeatIds[], couponCode?, paymentMethod }
-router.post('/', auth, async (req, res) => {
+router.post('/', auth, customerOnly, async (req, res) => {
   const { showtimeId, showSeatIds, couponCode, paymentMethod, food } = req.body || {};
   if (!showtimeId || !Array.isArray(showSeatIds) || !showSeatIds.length)
     return res.status(400).json({ error: 'Pick at least one seat' });
@@ -16,6 +19,14 @@ router.post('/', auth, async (req, res) => {
     return res.status(400).json({ error: 'Max 10 seats per booking' });
 
   const db = getDb();
+
+  // Seats held by unpaid bookings go back on sale before we check availability.
+  await expireUnpaid(db).catch((e) => console.error('Expiry sweep failed:', e.message));
+
+  // With Bakong verification on, a booking only counts once the payment is
+  // really confirmed; until then it is PENDING and holds the seats for 5 min.
+  // Without Bakong there is nothing to verify against, so keep the old behaviour.
+  const awaitPayment = bakong.enabled();
 
   try {
     const result = await db.transaction(async () => {
@@ -57,18 +68,31 @@ router.post('/', auth, async (req, res) => {
 
       const subtotal = Math.round((seatTotal + foodTotal) * 100) / 100;
 
-      // coupon
-      let discount = 0;
+      // discount: the better of the coupon and the member rank (they don't stack)
+      let couponPct = 0;
       let couponId = null;
       if (couponCode) {
         const c = await db
-    .prepare('SELECT * FROM coupons WHERE code = ? AND active = 1')
+          .prepare('SELECT * FROM coupons WHERE code = ? AND active = 1')
           .get(couponCode.toUpperCase());
         if (c) {
           couponId = c.coupon_id;
-          discount = Math.round(subtotal * (c.discount_pct / 100) * 100) / 100;
+          couponPct = c.discount_pct;
         }
       }
+      // personal code bought with collection points (single use, owner only)
+      let rewardCodeId = null;
+      if (couponCode && !couponId) {
+        const rc = await db
+          .prepare('SELECT code_id, discount_pct FROM reward_codes WHERE code = ? AND user_id = ? AND booking_id IS NULL')
+          .get(couponCode.toUpperCase(), req.user.id);
+        if (rc) { rewardCodeId = rc.code_id; couponPct = Number(rc.discount_pct); }
+      }
+      const member = await getMembership(db, req.user.id);
+      const useMember = member.pct > couponPct;
+      if (useMember) { couponId = null; rewardCodeId = null; }
+      const pct = useMember ? member.pct : couponPct;
+      const discount = Math.round(subtotal * (pct / 100) * 100) / 100;
       const total = Math.round((subtotal - discount) * 100) / 100;
 
       // booking
@@ -76,10 +100,13 @@ router.post('/', auth, async (req, res) => {
       const bInfo = await db
     .prepare(
           `INSERT INTO bookings (booking_ref,user_id,showtime_id,coupon_id,subtotal,discount,total_price,status)
-           VALUES (?,?,?,?,?,?,?,'CONFIRMED')`
+           VALUES (?,?,?,?,?,?,?,?)`
         )
-        .run(ref, req.user.id, showtimeId, couponId, subtotal, discount, total);
+        .run(ref, req.user.id, showtimeId, couponId, subtotal, discount, total,
+          awaitPayment ? 'PENDING' : 'CONFIRMED');
       const bookingId = bInfo.lastInsertRowid;
+      if (rewardCodeId)
+        await db.prepare('UPDATE reward_codes SET booking_id=? WHERE code_id=? AND booking_id IS NULL').run(bookingId, rewardCodeId);
 
       // seats -> BOOKED, booking_seats, tickets
       const markSeat = await db
@@ -112,7 +139,7 @@ router.post('/', auth, async (req, res) => {
       const khqrString = buildKHQR({
         amount: total,
         currency: 'USD',
-        merchant: 'LOTUS CINEMA',
+        merchant: 'CyberpunkCinema',
         city: 'PHNOM PENH',
         billNumber: ref,
       });
@@ -128,7 +155,7 @@ router.post('/', auth, async (req, res) => {
           rand('TXN'),
           total,
           khqrString,
-          'PAID'
+          awaitPayment ? 'PENDING' : 'PAID'
         );
 
       return { bookingId, bookingRef: ref, seatTotal, foodTotal, subtotal, discount, total, khqrString };
@@ -136,7 +163,7 @@ router.post('/', auth, async (req, res) => {
 
     res.json(result);
   } catch (e) {
-    if (e && e.code) return res.status(e.code).json({ error: e.msg });
+    if (e && Number.isInteger(e.code)) return res.status(e.code).json({ error: e.msg });
     console.error(e);
     res.status(500).json({ error: 'Booking failed, please try again' });
   }
@@ -216,18 +243,10 @@ router.post('/:id/cancel', auth, async (req, res) => {
   if (!b) return res.status(404).json({ error: 'Booking not found' });
   if (b.status === 'CANCELLED') return res.json({ ok: true });
 
-  await db.transaction(async () => {
-    await db
-      .prepare("UPDATE bookings SET status='CANCELLED' WHERE booking_id=?")
-      .run(b.booking_id);
-    // free the seats
-    await db
-      .prepare(
-        `UPDATE show_seats SET status='AVAILABLE'
-         WHERE show_seat_id IN (SELECT show_seat_id FROM booking_seats WHERE booking_id=?)`
-      )
-      .run(b.booking_id);
-  })();
+  // frees the seats, drops booking_seats (UNIQUE per seat) and the per-seat tickets
+  await releaseBooking(db, b.booking_id, {
+    paymentStatus: b.status === 'PENDING' ? 'CANCELLED' : undefined,
+  });
   res.json({ ok: true });
 });
 

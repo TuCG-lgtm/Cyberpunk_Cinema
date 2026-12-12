@@ -1,5 +1,5 @@
 /*
- * Lotus Cinema — database layer
+ * CyberpunkCinema — database layer
  * ------------------------------------------------------------
  * Three modes now:
  *
@@ -167,6 +167,24 @@ function createSchema() {
     phone TEXT,
     created_at TEXT DEFAULT (datetime('now'))
   );
+  CREATE TABLE IF NOT EXISTS conversations (
+    conversation_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    customer_id INTEGER NOT NULL UNIQUE REFERENCES users(user_id) ON DELETE CASCADE,
+    status TEXT NOT NULL DEFAULT 'OPEN' CHECK(status IN ('OPEN','RESOLVED')),
+    created_at TEXT NOT NULL,
+    last_message_at TEXT
+  );
+  CREATE TABLE IF NOT EXISTS messages (
+    message_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    conversation_id INTEGER NOT NULL REFERENCES conversations(conversation_id) ON DELETE CASCADE,
+    sender_id INTEGER NOT NULL REFERENCES users(user_id),
+    sender_role TEXT NOT NULL CHECK(sender_role IN ('CUSTOMER','MANAGER')),
+    body TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    read_at TEXT
+  );
+  CREATE INDEX IF NOT EXISTS messages_conversation_message_idx ON messages(conversation_id, message_id);
+  CREATE INDEX IF NOT EXISTS conversations_last_message_idx ON conversations(last_message_at);
   CREATE TABLE IF NOT EXISTS movies (
     movie_id INTEGER PRIMARY KEY AUTOINCREMENT,
     title TEXT NOT NULL,
@@ -341,6 +359,24 @@ async function createSchemaPg(handle) {
     phone TEXT,
     created_at TEXT DEFAULT ${NOW}
   );
+  CREATE TABLE IF NOT EXISTS conversations (
+    conversation_id SERIAL PRIMARY KEY,
+    customer_id INTEGER NOT NULL UNIQUE REFERENCES users(user_id) ON DELETE CASCADE,
+    status TEXT NOT NULL DEFAULT 'OPEN' CHECK(status IN ('OPEN','RESOLVED')),
+    created_at TEXT NOT NULL,
+    last_message_at TEXT
+  );
+  CREATE TABLE IF NOT EXISTS messages (
+    message_id SERIAL PRIMARY KEY,
+    conversation_id INTEGER NOT NULL REFERENCES conversations(conversation_id) ON DELETE CASCADE,
+    sender_id INTEGER NOT NULL REFERENCES users(user_id),
+    sender_role TEXT NOT NULL CHECK(sender_role IN ('CUSTOMER','MANAGER')),
+    body TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    read_at TEXT
+  );
+  CREATE INDEX IF NOT EXISTS messages_conversation_message_idx ON messages(conversation_id, message_id);
+  CREATE INDEX IF NOT EXISTS conversations_last_message_idx ON conversations(last_message_at);
   CREATE TABLE IF NOT EXISTS movies (
     movie_id SERIAL PRIMARY KEY,
     title TEXT NOT NULL,
@@ -607,9 +643,9 @@ async function seed() {
     // Cities / cinemas / halls
     db.prepare("INSERT INTO cities (city_name, city_name_km) VALUES ('Phnom Penh','ភ្នំពេញ')").run();
     db.prepare("INSERT INTO cities (city_name, city_name_km) VALUES ('Siem Reap','សៀមរាប')").run();
-    db.prepare("INSERT INTO cinemas (city_id,name,address) VALUES (1,'Lotus Cinema — Aeon Mall','Sen Sok, Phnom Penh')").run();
-    db.prepare("INSERT INTO cinemas (city_id,name,address) VALUES (1,'Lotus Cinema — Chip Mong','Chroy Changvar, Phnom Penh')").run();
-    db.prepare("INSERT INTO cinemas (city_id,name,address) VALUES (2,'Lotus Cinema — Siem Reap','Wat Bo Road, Siem Reap')").run();
+    db.prepare("INSERT INTO cinemas (city_id,name,address) VALUES (1,'CyberpunkCinema — Aeon Mall','Sen Sok, Phnom Penh')").run();
+    db.prepare("INSERT INTO cinemas (city_id,name,address) VALUES (1,'CyberpunkCinema — Chip Mong','Chroy Changvar, Phnom Penh')").run();
+    db.prepare("INSERT INTO cinemas (city_id,name,address) VALUES (2,'CyberpunkCinema — Siem Reap','Wat Bo Road, Siem Reap')").run();
     const hins = db.prepare(
       'INSERT INTO halls (cinema_id,hall_name,hall_type,floor,seat_rows,seat_cols,capacity) VALUES (?,?,?,?,?,?,?)'
     );
@@ -690,6 +726,7 @@ async function seed() {
     cins.run('WELCOME10', 10);
     cins.run('STUDENT20', 20);
     cins.run('LOTUS15', 15);
+    cins.run('XMAS25', 25);
   });
   tx();
 
@@ -754,9 +791,9 @@ async function seedPg(handle) {
 
   await handle.prepare("INSERT INTO cities (city_name, city_name_km) VALUES ('Phnom Penh','ភ្នំពេញ')").run();
   await handle.prepare("INSERT INTO cities (city_name, city_name_km) VALUES ('Siem Reap','សៀមរាប')").run();
-  await handle.prepare("INSERT INTO cinemas (city_id,name,address) VALUES (1,'Lotus Cinema — Aeon Mall','Sen Sok, Phnom Penh')").run();
-  await handle.prepare("INSERT INTO cinemas (city_id,name,address) VALUES (1,'Lotus Cinema — Chip Mong','Chroy Changvar, Phnom Penh')").run();
-  await handle.prepare("INSERT INTO cinemas (city_id,name,address) VALUES (2,'Lotus Cinema — Siem Reap','Wat Bo Road, Siem Reap')").run();
+  await handle.prepare("INSERT INTO cinemas (city_id,name,address) VALUES (1,'CyberpunkCinema — Aeon Mall','Sen Sok, Phnom Penh')").run();
+  await handle.prepare("INSERT INTO cinemas (city_id,name,address) VALUES (1,'CyberpunkCinema — Chip Mong','Chroy Changvar, Phnom Penh')").run();
+  await handle.prepare("INSERT INTO cinemas (city_id,name,address) VALUES (2,'CyberpunkCinema — Siem Reap','Wat Bo Road, Siem Reap')").run();
 
   const hallSpec = [
     [1, 'Hall A', 'STANDARD', 1, 8, 12, 96],
@@ -848,6 +885,7 @@ async function seedPg(handle) {
   await handle.prepare('INSERT INTO coupons (code, discount_pct, active) VALUES (?,?,1)').run('WELCOME10', 10);
   await handle.prepare('INSERT INTO coupons (code, discount_pct, active) VALUES (?,?,1)').run('STUDENT20', 20);
   await handle.prepare('INSERT INTO coupons (code, discount_pct, active) VALUES (?,?,1)').run('LOTUS15', 15);
+  await handle.prepare('INSERT INTO coupons (code, discount_pct, active) VALUES (?,?,1)').run('XMAS25', 25);
 
   // Showtimes — same date-spreading plan as the SQLite seed
   const today = new Date();

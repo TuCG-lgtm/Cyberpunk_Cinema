@@ -1,5 +1,5 @@
 /*
- * Lotus Cinema — Postgres adapter (persistent deployed database)
+ * CyberpunkCinema — Postgres adapter (persistent deployed database)
  * ------------------------------------------------------------
  * Why this file exists:
  *   The deployed backend on Render was using SQLite as a single file

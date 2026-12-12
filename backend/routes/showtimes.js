@@ -3,13 +3,63 @@ const { getDb, createShowtime } = require('../db');
 const { auth, managerOnly } = require('../config/auth');
 
 const router = express.Router();
+const SCREEN_TYPES = ['2D', '3D', 'IMAX', '4DX', 'VIP'];
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+const MAX_SLOTS = 300;
+
+function localISO(d) {
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+
+function validDate(value) {
+  if (typeof value !== 'string' || !DATE_RE.test(value)) return false;
+  const [year, month, day] = value.split('-').map(Number);
+  const date = new Date(year, month - 1, day);
+  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
+}
+
+function runtimeMinutes(value) {
+  const fallback = 150;
+  if (typeof value === 'number') return Number.isFinite(value) && value > 0 ? Math.floor(value) : fallback;
+  if (typeof value !== 'string') return fallback;
+
+  const text = value.trim().toLowerCase();
+  let match = /^(\d+)$/.exec(text);
+  if (match) return Number(match[1]) || fallback;
+  match = /^(\d+)\s*(?:min|mins|minute|minutes)$/.exec(text);
+  if (match) return Number(match[1]) || fallback;
+  match = /^(\d{1,2}):([0-5]\d)$/.exec(text);
+  if (match) return Number(match[1]) * 60 + Number(match[2]) || fallback;
+  match = /^(\d+)\s*h(?:ours?)?(?:\s*(\d+)\s*m(?:in(?:utes?)?)?)?$/.exec(text);
+  if (match) return Number(match[1]) * 60 + Number(match[2] || 0) || fallback;
+  return fallback;
+}
+
+function timeMinutes(value) {
+  const [hours, minutes] = value.split(':').map(Number);
+  return hours * 60 + minutes;
+}
+
+function overlaps(a, b) {
+  return a.start < b.end && b.start < a.end;
+}
+
+function makeInterval(slot, runtime) {
+  const start = timeMinutes(slot.time);
+  return { start, end: start + runtime + 15 };
+}
+
+// Register before parameterized routes so "bulk" is not mistaken for an ID.
+router.post('/bulk', auth, managerOnly, createBulkShowtimes);
 
 // GET /api/showtimes/:id/seats  -> full seat map for a showtime
 router.get('/:id/seats', async (req, res) => {
   const db = getDb();
   const showtime = await db
     .prepare(
-      `SELECT st.*, m.title, m.title_km, h.hall_name, h.hall_type, h.floor, h.capacity,
+      `SELECT st.*, m.title, m.title_km, m.poster_url, m.banner_url, m.runtime, m.rating,
+              h.hall_name, h.hall_type, h.floor, h.capacity,
               c.name AS cinema, ci.city_name AS city
        FROM showtimes st
        JOIN movies m ON m.movie_id = st.movie_id
@@ -93,7 +143,7 @@ router.get('/calendar/:from/:to', auth, managerOnly, async (req, res) => {
   const rows = await db
     .prepare(
       `SELECT st.showtime_id, st.show_date, st.start_time, st.base_price, st.screen_type,
-              m.movie_id, m.title, m.status,
+              m.movie_id, m.title, m.status, m.runtime,
               h.hall_id, h.hall_name, h.floor, h.capacity,
               (SELECT COUNT(*) FROM show_seats ss
                 WHERE ss.showtime_id = st.showtime_id AND ss.status='BOOKED') AS sold
@@ -106,6 +156,136 @@ router.get('/calendar/:from/:to', auth, managerOnly, async (req, res) => {
     .all(req.params.from, req.params.to);
   res.json(rows);
 });
+
+// POST /api/showtimes/bulk  (manager creates multiple showtimes + seat maps)
+async function createBulkShowtimes(req, res) {
+  const slots = req.body && req.body.slots;
+  if (!Array.isArray(slots))
+    return res.status(400).json({ error: 'slots must be a list' });
+  if (slots.length > MAX_SLOTS)
+    return res.status(400).json({ error: `At most ${MAX_SLOTS} showtimes` });
+
+  const db = getDb();
+  const today = localISO(new Date());
+  const movieCache = new Map();
+  const hallCache = new Map();
+  const existingCache = new Map();
+  const planned = new Map();
+  const results = [];
+  let created = 0;
+  let skipped = 0;
+  let failed = 0;
+
+  for (let index = 0; index < slots.length; index++) {
+    const raw = slots[index] || {};
+    const movieId = Number(raw.movieId);
+    const hallId = Number(raw.hallId);
+    const date = raw.date;
+    const time = raw.time;
+    const basePrice = Number(raw.basePrice);
+    const screenType = raw.screenType;
+
+    let error = '';
+    if (!Number.isInteger(movieId) || movieId <= 0) error = 'Movie ID must be a positive integer';
+    else if (!Number.isInteger(hallId) || hallId <= 0) error = 'Hall ID must be a positive integer';
+    else if (!validDate(date)) error = 'Date must be a valid YYYY-MM-DD date';
+    else if (date < today) error = 'Date is in the past';
+    else if (typeof time !== 'string' || !TIME_RE.test(time)) error = 'Time must be in HH:MM 24-hour format';
+    else if (!Number.isFinite(basePrice) || basePrice <= 0) error = 'Price must be a number greater than 0';
+    else if (!SCREEN_TYPES.includes(screenType)) error = 'Screen type is not allowed';
+
+    if (error) {
+      skipped++;
+      results.push({ index, ok: false, error });
+      continue;
+    }
+
+    const scheduleKey = `${hallId}|${date}`;
+    try {
+      if (!movieCache.has(movieId)) {
+        movieCache.set(movieId, await db
+          .prepare('SELECT movie_id, runtime FROM movies WHERE movie_id = ?')
+          .get(movieId));
+      }
+      const movie = movieCache.get(movieId);
+      if (!movie) {
+        skipped++;
+        results.push({ index, ok: false, error: 'Movie not found' });
+        continue;
+      }
+
+      if (!hallCache.has(hallId)) {
+        hallCache.set(hallId, await db
+          .prepare('SELECT hall_id FROM halls WHERE hall_id = ?')
+          .get(hallId));
+      }
+      if (!hallCache.get(hallId)) {
+        skipped++;
+        results.push({ index, ok: false, error: 'Hall not found' });
+        continue;
+      }
+
+      if (!existingCache.has(scheduleKey)) {
+        existingCache.set(scheduleKey, await db
+          .prepare(
+            `SELECT st.showtime_id, st.movie_id, st.start_time, m.runtime
+             FROM showtimes st JOIN movies m ON m.movie_id = st.movie_id
+             WHERE st.hall_id = ? AND st.show_date = ?`
+          )
+          .all(hallId, date));
+      }
+
+      const current = {
+        movieId,
+        hallId,
+        date,
+        time,
+        ...makeInterval({ time }, runtimeMinutes(movie.runtime)),
+      };
+      const existing = existingCache.get(scheduleKey).map((row) => {
+        const rowTime = String(row.start_time).slice(0, 5);
+        return {
+          movieId: Number(row.movie_id),
+          time: rowTime,
+          ...makeInterval({ time: rowTime }, runtimeMinutes(row.runtime)),
+        };
+      });
+      const requestSlots = planned.get(scheduleKey) || [];
+      const allPrior = [...existing, ...requestSlots];
+      const duplicate = allPrior.some((prior) =>
+        prior.movieId === current.movieId && prior.time === current.time
+      );
+      if (duplicate) {
+        skipped++;
+        results.push({ index, ok: false, error: 'Duplicate showtime already exists' });
+        continue;
+      }
+
+      const conflict = allPrior.some((prior) => overlaps(current, prior));
+      if (conflict) {
+        skipped++;
+        results.push({ index, ok: false, error: 'Overlaps another showtime in this hall' });
+        continue;
+      }
+
+      requestSlots.push(current);
+      planned.set(scheduleKey, requestSlots);
+      try {
+        const showtimeId = await createShowtime(movieId, hallId, date, time, basePrice, screenType);
+        created++;
+        results.push({ index, ok: true, showtimeId });
+      } catch (e) {
+        failed++;
+        results.push({ index, ok: false, error: e.message || 'Could not create showtime' });
+      }
+    } catch (e) {
+      failed++;
+      results.push({ index, ok: false, error: e.message || 'Could not validate showtime' });
+    }
+  }
+
+  res.json({ created, skipped, failed, results });
+}
 
 // GET /api/showtimes  -> all showtimes (manager list, newest first)
 router.get('/', auth, managerOnly, async (req, res) => {

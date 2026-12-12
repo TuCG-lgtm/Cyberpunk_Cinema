@@ -1,0 +1,115 @@
+/* CyberpunkCinema seat kit: seat map style (flat armchair seats, curved neon screen).
+   Static styles only. No blur filters, no looping animation. */
+
+.sk-map {
+  --sk-size: 30px;
+  --sk-gap: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sk-gap);
+  padding: 10px 6px 18px;
+  overflow-x: auto;
+}
+
+.sk-row { display: flex; align-items: center; gap: 12px; width: max-content; }
+.sk-row-label {
+  width: 16px;
+  text-align: center;
+  font: 700 11px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.05em;
+  color: #67e8f9;
+  opacity: 0.7;
+}
+.sk-seats { display: flex; gap: var(--sk-gap); }
+.sk-aisle { flex: none; width: calc(var(--sk-size) * 0.9); }
+.sk-rowgap { height: 16px; }
+
+/* ---------- one seat ---------- */
+.sk-seat {
+  flex: none;
+  width: var(--sk-size);
+  height: calc(var(--sk-size) * 0.94);
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  transform: translateY(calc(var(--arc, 0) * -1px));
+  transition: transform 0.12s ease;
+}
+.sk-seat:disabled { cursor: not-allowed; }
+.sk-seat:not(:disabled):hover { transform: translateY(calc(var(--arc, 0) * -1px)) scale(1.14); }
+.sk-seat:focus-visible { outline: 2px solid #00f0ff; outline-offset: 2px; border-radius: 6px; }
+
+.sk-shape { display: block; width: 100%; height: 100%; overflow: visible; }
+
+/* colours per seat type (variables), overridden by state below */
+.sk-shape.sk-standard { --b: #34415f; --c: #4b5c82; --a: #29344e; --edge: #00f0ff; }
+.sk-shape.sk-premium  { --b: #5a2a8d; --c: #7d41c4; --a: #451f6f; --edge: #c084fc; }
+.sk-shape.sk-vip      { --b: #86680f; --c: #d6a712; --a: #66510c; --edge: #fde047; }
+
+.sk-shape.is-selected { --b: #ff003c; --c: #ff5a78; --a: #b3002b; --edge: #ff8aa0; }
+.sk-shape.is-booked   { --b: #151826; --c: #1c2031; --a: #11131f; --edge: #1c2031; }
+
+.sk-back { fill: var(--b); stroke: transparent; stroke-width: 1.4; }
+.sk-cush { fill: var(--c); }
+.sk-arm  { fill: var(--a); }
+.sk-seat:not(:disabled):hover .sk-back { stroke: var(--edge); }
+
+.sk-num { fill: #e6faff; font: 700 9px/1 ui-monospace, Menlo, monospace; }
+.sk-mark { fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.sk-x { fill: none; stroke: #3a4059; stroke-width: 2; stroke-linecap: round; }
+
+/* selected: static glow on the few selected seats only, plus a one-time pop */
+.sk-shape.is-selected { filter: drop-shadow(0 0 5px rgba(255, 0, 60, 0.75)); }
+.sk-seat .sk-shape.is-selected { animation: sk-pop 0.18s ease-out; }
+@keyframes sk-pop {
+  0% { transform: scale(0.8); }
+  60% { transform: scale(1.18); }
+  100% { transform: scale(1); }
+}
+
+/* ---------- curved neon screen ---------- */
+.sk-screen { width: 100%; max-width: 640px; margin: 0 auto 6px; text-align: center; }
+.sk-screen-svg { display: block; width: 100%; height: auto; }
+.sk-screen-label {
+  margin: -10px 0 0;
+  font: 700 10px/1 ui-monospace, Menlo, monospace;
+  letter-spacing: 0.55em;
+  padding-left: 0.55em;
+  color: #7b8199;
+}
+.sk-screen-badge {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 3px 10px;
+  background: #ff003c;
+  color: #fff;
+  font: 700 10px/1.2 ui-monospace, Menlo, monospace;
+  letter-spacing: 0.12em;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+}
+
+/* ---------- legend ---------- */
+.sk-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 18px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+  color: #a7a3c9;
+  font-size: 12px;
+}
+.sk-legend li { display: flex; align-items: center; gap: 6px; }
+.sk-legend .sk-shape { width: 20px; height: 19px; flex: none; }
+.sk-legend .sk-shape.is-selected { filter: none; }
+
+@media (max-width: 640px) {
+  .sk-map { --sk-size: 26px; --sk-gap: 4px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sk-seat { transition: none; }
+  .sk-seat .sk-shape.is-selected { animation: none; }
+}

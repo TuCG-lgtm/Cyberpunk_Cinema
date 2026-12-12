@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
   Loader2,
   DollarSign,
@@ -15,18 +15,37 @@ import {
   TrendingUp,
   Trash2,
   Pencil,
-  Printer,
+  Printer, Armchair,
   Check,
+  Images,
+  Package,
+  Tag,
+  MessageSquare,
+  MapPin,
 } from "lucide-react";
 import { useLanguage } from "../../context/LanguageContext";
 import { useAuth } from "../../context/AuthContext";
-import { ManagerAPI, MoviesAPI, ShowtimesAPI, ConcessionsAPI } from "../../api/client";
+import { ManagerAPI, MoviesAPI, ShowtimesAPI, ConcessionsAPI, MessagesAPI } from "../../api/client";
+import ManagerFrame, { Stat, RevenuePanels, SalesOverTime, HallsAndSeats } from "./ManagerTheme";
+import MoviesManager from "./MoviesManager";
+import BannerManager from "./BannerManager";
+import ShowtimeScheduler from "./ShowtimeScheduler";
+import FoodManager from "./FoodManager";
+import HomeCombosManager from "./HomeCombosManager";
+import OffersManager from "./OffersManager";
+import LocationsManager from "./LocationsManager";
+import MessagesManager from "./MessagesManager";
 
 const TABS = [
   { key: "dashboard", icon: LayoutDashboard, en: "Dashboard", km: "ផ្ទាំងគ្រប់គ្រង" },
   { key: "movies", icon: Clapperboard, en: "Movies", km: "ភាពយន្ត" },
+  { key: "banner", icon: Images, en: "Banner", km: "ផ្ទាំងបង្ហាញ" },
   { key: "showtimes", icon: CalendarClock, en: "Showtimes", km: "ម៉ោងបញ្ចាំង" },
   { key: "food", icon: Popcorn, en: "Food", km: "អាហារ" },
+  { key: "combos", icon: Package, en: "Home Combos", km: "កុំបូទំព័រដើម" },
+  { key: "offers", icon: Tag, en: "Offers", km: "ប្រូម៉ូសិន" },
+  { key: "locations", icon: MapPin, en: "Locations", km: "ទីតាំង" },
+  { key: "messages", icon: MessageSquare, en: "Messages", km: "សារ" },
   { key: "bookings", icon: Receipt, en: "Bookings", km: "ការកក់" },
   { key: "reports", icon: BarChart3, en: "Reports", km: "របាយការណ៍" },
 ];
@@ -35,11 +54,34 @@ export default function Manager() {
   const { user, isManager } = useAuth();
   const { t } = useLanguage();
   const navigate = useNavigate();
-  const [tab, setTab] = useState("dashboard");
+  const location = useLocation();
+  const [tab, setTab] = useState(() => {
+    const q = new URLSearchParams(window.location.search).get("tab");
+    return TABS.some((x) => x.key === q) ? q : "dashboard";
+  });
+  // the notification bell links here with ?tab=messages / ?tab=bookings
+  useEffect(() => {
+    const q = new URLSearchParams(location.search).get("tab");
+    if (q && TABS.some((x) => x.key === q)) setTab(q);
+  }, [location.search]);
+  const [messageUnread, setMessageUnread] = useState(0);
 
   useEffect(() => {
     if (!user) navigate("/Login");
   }, [user]);
+
+  useEffect(() => {
+    if (!isManager) return;
+    const loadUnread = () => {
+      if (document.visibilityState !== "visible") return;
+      MessagesAPI.unreadCount()
+        .then((r) => setMessageUnread(Number(r.count) || 0))
+        .catch(() => {});
+    };
+    loadUnread();
+    const interval = setInterval(loadUnread, 15000);
+    return () => clearInterval(interval);
+  }, [isManager]);
 
   if (!user) return null;
   if (!isManager)
@@ -49,80 +91,58 @@ export default function Manager() {
       </div>
     );
 
-  const active = TABS.find((x) => x.key === tab);
-
   return (
-    <div className="min-h-screen bg-gray-950 text-white pt-20 pb-16">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:grid lg:grid-cols-[220px_1fr] lg:gap-8">
-        {/* ---------- Sidebar ---------- */}
-        <aside className="lg:sticky lg:top-24 lg:h-fit mb-6 lg:mb-0">
-          <div className="hidden lg:block mb-6">
-            <p className="text-xs uppercase tracking-widest text-gray-500">
-              {t("Lotus Cinema", "Lotus Cinema")}
-            </p>
-            <h1 className="text-xl font-extrabold">{t("Manager", "អ្នកគ្រប់គ្រង")}</h1>
-            <p className="text-xs text-gray-500 mt-1">{user.username}</p>
-          </div>
-
-          <nav className="flex lg:flex-col gap-1.5 overflow-x-auto lg:overflow-visible pb-1">
-            {TABS.map((x) => {
-              const on = tab === x.key;
-              return (
-                <button
-                  key={x.key}
-                  onClick={() => setTab(x.key)}
-                  className={`flex-none flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition ${
-                    on
-                      ? "bg-red-600 text-white shadow-lg shadow-red-600/20"
-                      : "text-gray-400 hover:text-white hover:bg-gray-900 border border-transparent"
-                  }`}
-                >
-                  <x.icon className="w-4 h-4 flex-none" />
-                  <span>{t(x.en, x.km)}</span>
-                </button>
-              );
-            })}
-          </nav>
-        </aside>
-
-        {/* ---------- Content ---------- */}
-        <main className="min-w-0">
-          <div className="flex items-center gap-2.5 mb-6">
-            {active && <active.icon className="w-6 h-6 text-red-500" />}
-            <h2 className="text-2xl font-extrabold">{active && t(active.en, active.km)}</h2>
-          </div>
-
-          {tab === "dashboard" && <Dashboard t={t} />}
-          {tab === "movies" && <Movies t={t} />}
-          {tab === "showtimes" && <Showtimes t={t} />}
-          {tab === "food" && <Food t={t} />}
-          {tab === "bookings" && <Bookings t={t} />}
-          {tab === "reports" && <Reports t={t} />}
-        </main>
-      </div>
-    </div>
+    <ManagerFrame
+      user={user}
+      tabs={TABS.map((x) => x.key === "messages" ? { ...x, badge: messageUnread } : x)}
+      tab={tab}
+      setTab={setTab}
+      t={t}
+    >
+      {tab === "dashboard" && <Dashboard t={t} />}
+      {tab === "movies" && <MoviesManager t={t} />}
+      {tab === "banner" && <BannerManager t={t} />}
+      {tab === "showtimes" && <Showtimes t={t} />}
+      {tab === "food" && <FoodManager t={t} />}
+      {tab === "combos" && <HomeCombosManager t={t} />}
+      {tab === "offers" && <OffersManager t={t} />}
+      {tab === "locations" && <LocationsManager t={t} />}
+      {tab === "messages" && <MessagesManager t={t} />}
+      {tab === "bookings" && <Bookings t={t} />}
+      {tab === "reports" && <Reports t={t} />}
+    </ManagerFrame>
   );
 }
 
 /* ---------- Dashboard ---------- */
 function Dashboard({ t }) {
   const [d, setD] = useState(null);
+  const [x, setX] = useState(null); // bookings, occupancy, hall sales
+
   useEffect(() => {
     ManagerAPI.dashboard().then(setD);
+    Promise.all([
+      ManagerAPI.bookings().catch(() => []),
+      ManagerAPI.occupancy().catch(() => []),
+      ManagerAPI.reports().catch(() => null),
+    ]).then(([bookings, occ, reports]) => setX({ bookings, occ, reports }));
   }, []);
-  if (!d) return <Spin />;
 
-  const maxRev = Math.max(1, ...d.byMovie.map((m) => m.revenue));
-  const maxDay = Math.max(1, ...d.byDay.map((x) => x.revenue || 0));
+  if (!d || !x) return <Spin />;
+
+  const confirmed = x.bookings.filter((b) => b.status === "CONFIRMED");
+  const tickets = confirmed.reduce((a, b) => a + (Number(b.seats) || 0), 0);
+  const avgSeats = confirmed.length ? tickets / confirmed.length : 0;
+  const seatsSold = x.occ.reduce((a, o) => a + (Number(o.sold) || 0), 0);
+  const seatsTotal = x.occ.reduce((a, o) => a + (Number(o.total) || 0), 0);
+  const fill = seatsTotal ? (seatsSold / seatsTotal) * 100 : 0;
   const avgTicket =
-    d.totals.totalBookings > 0
-      ? d.totals.totalRevenue / d.totals.totalBookings
-      : 0;
+    d.totals.totalBookings > 0 ? d.totals.totalRevenue / d.totals.totalBookings : 0;
 
   return (
     <div className="space-y-8">
       {/* KPI cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
         <Stat
           icon={DollarSign}
           tint="from-green-500/20 to-green-500/5"
@@ -133,12 +153,30 @@ function Dashboard({ t }) {
           sub={`${t("avg", "មធ្យម")} $${avgTicket.toFixed(2)} / ${t("booking", "ការកក់")}`}
         />
         <Stat
+          icon={Armchair}
+          tint="from-yellow-500/20 to-yellow-500/5"
+          ring="ring-yellow-500/30"
+          color="text-yellow-300"
+          label={t("Tickets sold", "សំបុត្រលក់បាន")}
+          val={tickets}
+          sub={`${t("avg", "មធ្យម")} ${avgSeats.toFixed(1)} ${t("seats / booking", "កៅអី / ការកក់")}`}
+        />
+        <Stat
           icon={Ticket}
           tint="from-red-500/20 to-red-500/5"
           ring="ring-red-500/30"
           color="text-red-400"
           label={t("Bookings", "ការកក់")}
           val={d.totals.totalBookings}
+        />
+        <Stat
+          icon={TrendingUp}
+          tint="from-cyan-500/20 to-cyan-500/5"
+          ring="ring-cyan-500/30"
+          color="text-cyan-300"
+          label={t("Seat fill rate (%)", "អត្រាពេញកៅអី (%)")}
+          val={fill.toFixed(1)}
+          sub={`${seatsSold} / ${seatsTotal} ${t("seats", "កៅអី")}`}
         />
         <Stat
           icon={Film}
@@ -158,63 +196,9 @@ function Dashboard({ t }) {
         />
       </div>
 
-      <div className="grid lg:grid-cols-2 gap-6">
-        {/* Revenue by movie */}
-        <Card
-          title={t("Revenue by movie", "ចំណូលតាមភាពយន្ត")}
-          icon={TrendingUp}
-        >
-          {d.byMovie.length === 0 ? (
-            <Empty t={t} />
-          ) : (
-            <div className="space-y-3.5">
-              {d.byMovie.slice(0, 8).map((m) => (
-                <div key={m.title}>
-                  <div className="flex justify-between text-xs mb-1.5">
-                    <span className="truncate pr-3 text-gray-300">{m.title}</span>
-                    <span className="font-mono text-yellow-400 flex-none">
-                      ${m.revenue.toFixed(2)}
-                    </span>
-                  </div>
-                  <div className="bg-gray-800 rounded-full h-2 overflow-hidden">
-                    <div
-                      className="bg-gradient-to-r from-red-600 to-yellow-500 h-full rounded-full transition-all duration-700"
-                      style={{ width: `${(m.revenue / maxRev) * 100}%` }}
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </Card>
-
-        {/* Revenue by day — mini bar chart */}
-        <Card title={t("Revenue by day", "ចំណូលតាមថ្ងៃ")} icon={BarChart3}>
-          {d.byDay.length === 0 ? (
-            <Empty t={t} />
-          ) : (
-            <div className="flex items-end gap-2 h-40 pt-2">
-              {d.byDay.slice(-14).map((x) => (
-                <div key={x.day} className="flex-1 flex flex-col items-center gap-1.5 group">
-                  <span className="text-[10px] text-gray-500 opacity-0 group-hover:opacity-100 transition">
-                    ${Number(x.revenue).toFixed(0)}
-                  </span>
-                  <div
-                    className="w-full bg-gradient-to-t from-red-600 to-red-400 rounded-t transition-all duration-500 hover:from-red-500 hover:to-red-300"
-                    style={{
-                      height: `${Math.max(4, (x.revenue / maxDay) * 100)}%`,
-                    }}
-                    title={`${x.day}: $${Number(x.revenue).toFixed(2)}`}
-                  />
-                  <span className="text-[9px] text-gray-600 truncate w-full text-center">
-                    {String(x.day).slice(5)}
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
-        </Card>
-      </div>
+      <RevenuePanels t={t} d={d} />
+      <SalesOverTime t={t} byDay={d.byDay} bookings={x.bookings} />
+      <HallsAndSeats t={t} halls={x.reports?.byHall || []} occ={x.occ} />
     </div>
   );
 }
@@ -245,23 +229,43 @@ function Movies({ t }) {
   const [genres, setGenres] = useState([]);
   const [editing, setEditing] = useState(null);
   const [filter, setFilter] = useState("ALL");
+  const [error, setError] = useState("");
 
-  const load = () => MoviesAPI.list().then(setMovies);
+  const load = () =>
+    MoviesAPI.list()
+      .then((m) => {
+        setMovies(m);
+        setError("");
+      })
+      .catch((e) => {
+        setError(e.message || "Failed to load movies");
+        setMovies((cur) => cur ?? []);
+      });
+
   useEffect(() => {
     load();
-    MoviesAPI.genres().then(setGenres);
+    MoviesAPI.genres().then(setGenres).catch(() => {});
   }, []);
 
   if (!movies) return <Spin />;
 
+  const changeStatus = async (id, status) => {
+    try {
+      await MoviesAPI.setStatus(id, status);
+      await load();
+    } catch (e) {
+      setError(e.message || "Could not update status");
+    }
+  };
+
   const archive = async (id) => {
     if (!confirm(t("Archive this movie?", "ទុកភាពយន្តនេះក្នុងប័ណ្ណសារ?"))) return;
-    await MoviesAPI.archive(id);
-    load();
+    await changeStatus(id, "ARCHIVED");
   };
 
   return (
     <div>
+      {error && <p className="text-red-400 text-sm mb-3">{error}</p>}
       <div className="flex flex-wrap justify-between items-center gap-3 mb-4">
         <div className="flex gap-1.5">
           {["ALL", "NOW_SHOWING", "COMING_SOON", "ARCHIVED"].map((f) => (
@@ -307,10 +311,7 @@ function Movies({ t }) {
                 <td>
                   <select
                     value={m.status}
-                    onChange={async (e) => {
-                      await MoviesAPI.update(m.id, { ...m, status: e.target.value });
-                      load();
-                    }}
+                    onChange={(e) => changeStatus(m.id, e.target.value)}
                     className={`text-[11px] rounded px-2 py-1 border bg-gray-900 cursor-pointer ${
                       m.status === "NOW_SHOWING"
                         ? "border-green-600/50 text-green-400"
@@ -373,7 +374,9 @@ function MovieForm({ t, movie, genres, onClose, onSaved }) {
     trailer: movie.trailer || "",
     status: movie.status || "NOW_SHOWING",
     basePrice: movie.basePrice || 6,
-    genreIds: [],
+    genreIds: genres
+  .filter((g) => (movie.genres || []).includes(g.name))
+  .map((g) => g.id),
   });
   const [err, setErr] = useState("");
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
@@ -479,184 +482,12 @@ function MovieForm({ t, movie, genres, onClose, onSaved }) {
 const SCREEN_TYPES = ["2D", "3D", "IMAX", "4DX", "VIP"];
 
 function Showtimes({ t }) {
-  const [movies, setMovies] = useState([]);
-  const [halls, setHalls] = useState([]);
-  const [movieId, setMovieId] = useState("");
-  const [date, setDate] = useState("");
-  const [basePrice, setBasePrice] = useState(6);
-  // one row per hall the movie should play in: { hallId, time, screenType }
-  const [rows, setRows] = useState([{ hallId: "", time: "18:30", screenType: "2D" }]);
-  const [msg, setMsg] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  const load = () => {
-    MoviesAPI.list({ status: "NOW_SHOWING" }).then((m) => {
-      setMovies(m);
-      if (m[0]) setMovieId((cur) => cur || m[0].id);
-    });
-    ShowtimesAPI.halls().then((h) => {
-      setHalls(h);
-      if (h[0]) setRows((cur) => cur.map((r) => (r.hallId ? r : { ...r, hallId: h[0].hall_id })));
-    });
-  };
-  useEffect(() => {
-    load();
-  }, []);
-
-  const addRow = () =>
-    setRows((cur) => [
-      ...cur,
-      { hallId: halls[0]?.hall_id || "", time: "18:30", screenType: "2D" },
-    ]);
-  const removeRow = (i) => setRows((cur) => cur.filter((_, idx) => idx !== i));
-  const setRow = (i, k, v) =>
-    setRows((cur) => cur.map((r, idx) => (idx === i ? { ...r, [k]: v } : r)));
-
-  const save = async () => {
-    setMsg("");
-    if (!date) return setMsg(t("Pick a date", "ជ្រើសកាលបរិច្ឆេទ"));
-    if (!rows.length) return setMsg(t("Add at least one hall", "បន្ថែមសាលយ៉ាងតិចមួយ"));
-    setBusy(true);
-    let ok = 0;
-    const fails = [];
-    for (const r of rows) {
-      try {
-        await ShowtimesAPI.create({
-          movieId: Number(movieId),
-          hallId: Number(r.hallId),
-          date,
-          time: r.time,
-          basePrice: Number(basePrice),
-          screenType: r.screenType,
-        });
-        ok++;
-      } catch (e) {
-        fails.push(e.message);
-      }
-    }
-    setBusy(false);
-    const movieName = movies.find((m) => m.id === Number(movieId))?.title || "";
-    setMsg(
-      t(
-        `${movieName}: created ${ok} showtime(s) across ${rows.length} hall(s) ✓` +
-          (fails.length ? ` — ${fails.length} failed` : ""),
-        `${movieName}: បង្កើត ${ok} ម៉ោង ✓`
-      )
-    );
-  };
-
-  const hallLabel = (h) =>
-    `${h.hall_name} · ${t("Floor", "ជាន់")} ${h.floor} · ${h.capacity} ${t("seats", "កៅអី")}`;
+  const [refreshKey, setRefreshKey] = useState(0);
 
   return (
-    <div className="max-w-3xl">
-      <div className="bg-gray-900 rounded-2xl p-6 border border-gray-800">
-      <h2 className="text-lg font-bold mb-1">
-        {t("Schedule a movie in multiple halls", "កំណត់ម៉ោងភាពយន្តក្នុងសាលច្រើន")}
-      </h2>
-      <p className="text-xs text-gray-500 mb-4">
-        {t(
-          "Pick a movie and a date, then add a row for each hall it should play in.",
-          "ជ្រើសភាពយន្ត និងកាលបរិច្ឆេទ បន្ទាប់មកបន្ថែមជួរសម្រាប់សាលនីមួយៗ។"
-        )}
-      </p>
-
-      <div className="space-y-3">
-        <div className="grid sm:grid-cols-3 gap-2">
-          <div className="sm:col-span-1">
-            <label className="text-xs text-gray-400">{t("Movie", "ភាពយន្ត")}</label>
-            <select
-              value={movieId}
-              onChange={(e) => setMovieId(e.target.value)}
-              className="w-full bg-gray-800 rounded-lg p-2 text-sm mt-1"
-            >
-              {movies.map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.title}
-                </option>
-              ))}
-            </select>
-          </div>
-          <Field
-            label={t("Date", "កាលបរិច្ឆេទ")}
-            type="date"
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-          />
-          <Field
-            label={t("Base price ($)", "តម្លៃ ($)")}
-            value={basePrice}
-            onChange={(e) => setBasePrice(e.target.value)}
-          />
-        </div>
-
-        {/* per-hall rows */}
-        <div className="space-y-2">
-          <label className="text-xs text-gray-400">{t("Halls & times", "សាល និងម៉ោង")}</label>
-          {rows.map((r, i) => (
-            <div key={i} className="flex gap-2 items-center bg-gray-950/50 rounded-lg p-2">
-              <select
-                value={r.hallId}
-                onChange={(e) => setRow(i, "hallId", e.target.value)}
-                className="flex-1 bg-gray-800 rounded-lg p-2 text-xs"
-              >
-                {halls.map((h) => (
-                  <option key={h.hall_id} value={h.hall_id}>
-                    {hallLabel(h)}
-                  </option>
-                ))}
-              </select>
-              <input
-                type="time"
-                value={r.time}
-                onChange={(e) => setRow(i, "time", e.target.value)}
-                className="bg-gray-800 rounded-lg p-2 text-xs w-24"
-              />
-              <select
-                value={r.screenType}
-                onChange={(e) => setRow(i, "screenType", e.target.value)}
-                className="bg-gray-800 rounded-lg p-2 text-xs w-20"
-              >
-                {SCREEN_TYPES.map((st) => (
-                  <option key={st} value={st}>
-                    {st}
-                  </option>
-                ))}
-              </select>
-              {rows.length > 1 && (
-                <button
-                  onClick={() => removeRow(i)}
-                  className="text-gray-500 hover:text-red-500 px-1 text-lg"
-                  title={t("Remove", "លុប")}
-                >
-                  ×
-                </button>
-              )}
-            </div>
-          ))}
-          <button
-            onClick={addRow}
-            className="text-xs text-red-400 hover:text-red-300 font-semibold"
-          >
-            + {t("Add another hall", "បន្ថែមសាលមួយទៀត")}
-          </button>
-        </div>
-
-        <button
-          onClick={save}
-          disabled={busy}
-          className="w-full bg-red-600 hover:bg-red-500 disabled:opacity-50 py-2 rounded-lg font-semibold mt-2"
-        >
-          {busy
-            ? t("Creating…", "កំពុងបង្កើត…")
-            : t(`Create ${rows.length} showtime(s)`, `បង្កើត ${rows.length} ម៉ោង`)}
-        </button>
-        {msg && <p className="text-sm text-green-400">{msg}</p>}
-      </div>
-      </div>
-
-      {/* ---------- existing showtimes ---------- */}
-      <ShowtimeList t={t} refreshKey={msg} />
+    <div className="max-w-6xl">
+      <ShowtimeScheduler t={t} onDone={() => setRefreshKey((key) => key + 1)} />
+      <ShowtimeList t={t} refreshKey={refreshKey} />
     </div>
   );
 }
@@ -1434,7 +1265,7 @@ function Reports({ t }) {
           >
             <div>
               <h1 style={{ fontSize: "20pt", fontWeight: 800, margin: 0 }}>
-                Lotus Cinema
+                CyberpunkCinema
               </h1>
               <p style={{ fontSize: "11pt", margin: "2px 0 0" }}>
                 Management Report · របាយការណ៍គ្រប់គ្រង
@@ -1713,7 +1544,7 @@ function Reports({ t }) {
           className="print-header"
           style={{ borderTop: "1px solid #000", paddingTop: "3mm", fontSize: "8pt" }}
         >
-          Lotus Cinema — Management Report · របាយការណ៍គ្រប់គ្រង · {printedOn}
+          CyberpunkCinema — Management Report · របាយការណ៍គ្រប់គ្រង · {printedOn}
         </div>
       </div>
     </div>
@@ -1733,19 +1564,7 @@ const Spin = () => (
     <Loader2 className="animate-spin" />
   </div>
 );
-const Stat = ({ icon: Icon, color, label, val, sub, tint = "", ring = "" }) => (
-  <div
-    className={`relative overflow-hidden bg-gray-900 rounded-2xl p-5 border border-gray-800 ring-1 ${ring}`}
-  >
-    <div className={`absolute inset-0 bg-gradient-to-br ${tint} pointer-events-none`} />
-    <div className="relative">
-      <Icon className={`w-5 h-5 ${color} mb-3`} />
-      <p className="text-2xl font-extrabold leading-none">{val}</p>
-      <p className="text-xs text-gray-400 mt-1.5">{label}</p>
-      {sub && <p className="text-[10px] text-gray-500 mt-0.5">{sub}</p>}
-    </div>
-  </div>
-);
+
 const Field = ({ label, value, onChange, type = "text" }) => (
   <div>
     <label className="text-xs text-gray-400">{label}</label>

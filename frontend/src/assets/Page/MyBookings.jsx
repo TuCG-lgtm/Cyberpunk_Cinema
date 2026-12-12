@@ -1,16 +1,20 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Loader2 } from "lucide-react";
+import { Loader2, Ticket, XCircle } from "lucide-react";
 import { useLanguage } from "../../context/LanguageContext";
 import { useAuth } from "../../context/AuthContext";
 import { BookingsAPI } from "../../api/client";
+import CyberBackground from "./CyberBackground";
+import { fmtDate } from "./account/dateFmt";
+import "./account/account.css";
 
 export default function MyBookings() {
-  const { t } = useLanguage();
+  const { t, isKhmer } = useLanguage();
   const { user } = useAuth();
   const navigate = useNavigate();
   const [rows, setRows] = useState(null);
   const [error, setError] = useState("");
+  const [tab, setTab] = useState("ALL");
 
   const load = () => BookingsAPI.mine().then(setRows).catch((e) => setError(e.message));
 
@@ -32,82 +36,130 @@ export default function MyBookings() {
     }
   };
 
-  if (!rows)
-    return (
-      <div className="min-h-screen bg-gray-950 text-white pt-28 flex justify-center">
-        <Loader2 className="animate-spin" />
-      </div>
+  const counts = useMemo(() => {
+    const list = rows || [];
+    return {
+      ALL: list.length,
+      CONFIRMED: list.filter((b) => b.status === "CONFIRMED" || b.status === "PENDING").length,
+      CANCELLED: list.filter((b) => b.status === "CANCELLED").length,
+    };
+  }, [rows]);
+
+  const shown = useMemo(() => {
+    const list = rows || [];
+    if (tab === "ALL") return list;
+    if (tab === "CONFIRMED") return list.filter((b) => b.status === "CONFIRMED" || b.status === "PENDING");
+    return list.filter((b) => b.status === tab);
+  }, [rows, tab]);
+
+  const tabs = [
+    { key: "ALL", label: t("All", "ទាំងអស់") },
+    { key: "CONFIRMED", label: t("Active", "សកម្ម") },
+    { key: "CANCELLED", label: t("Cancelled", "បានបោះបង់") },
+  ];
+
+  const statusPill = (s) =>
+    s === "CONFIRMED" ? (
+      <span className="ac-pill ac-pill-ok">{t("Confirmed", "បានបញ្ជាក់")}</span>
+    ) : s === "CANCELLED" ? (
+      <span className="ac-pill ac-pill-off">{t("Cancelled", "បានបោះបង់")}</span>
+    ) : s === "PENDING" ? (
+      <span className="ac-pill ac-pill-wait">{t("Awaiting payment", "រង់ចាំការទូទាត់")}</span>
+    ) : (
+      <span className="ac-pill ac-pill-wait">{s}</span>
     );
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-[#0f0f0f] to-[#1a1a1a] text-white pt-24 px-6 sm:px-12 pb-16">
-      <h1 className="text-4xl font-extrabold mb-10 text-center">
-        {t("My Bookings", "ការកក់របស់ខ្ញុំ")}
-      </h1>
-
-      {error && <p className="text-red-400 text-center">{error}</p>}
-
-      {rows.length === 0 ? (
-        <p className="text-gray-400 text-center">
-          {t("No bookings yet.", "មិនទាន់មានការកក់ទេ។")}{" "}
-          <Link to="/Movie" className="text-red-400">
-            {t("Find a movie →", "រកភាពយន្ត →")}
+    <div className="ac-page">
+      <CyberBackground />
+      <div className="ac-wrap">
+        <div className="ac-head">
+          <div>
+            <p className="ac-mono">// {t("MY TICKETS", "សំបុត្ររបស់ខ្ញុំ")}</p>
+            <h1 className="ac-title">{t("My Bookings", "ការកក់របស់ខ្ញុំ")}</h1>
+          </div>
+          <Link to="/" className="ac-btn ac-btn-cyan">
+            {t("Book a movie", "កក់ភាពយន្ត")}
           </Link>
-        </p>
-      ) : (
-        <div className="max-w-3xl mx-auto space-y-4">
-          {rows.map((b) => (
-            <div
-              key={b.booking_id}
-              className="flex gap-4 items-center bg-gray-900 rounded-2xl p-4 border border-gray-800"
-            >
-              {b.poster_url && (
-                <img
-                  src={b.poster_url}
-                  alt={b.title}
-                  className="w-16 h-24 object-cover rounded-lg"
-                />
-              )}
-              <div className="flex-1">
-                <h3 className="font-bold">{b.title}</h3>
-                <p className="text-sm text-gray-400">
-                  {b.show_date} · {b.start_time} · {b.cinema} · {b.hall_name}
-                </p>
-                <p className="text-xs font-mono text-gray-500 mt-1">
-                  {b.booking_ref} · ${b.total_price.toFixed(2)}
-                </p>
-              </div>
-              <div className="text-right">
-                <span
-                  className={`text-xs px-2 py-1 rounded-full ${
-                    b.status === "CONFIRMED"
-                      ? "bg-green-600/20 text-green-400 border border-green-600/40"
-                      : "bg-gray-700 text-gray-400"
-                  }`}
-                >
-                  {b.status}
-                </span>
-                <div className="flex gap-2 mt-3 justify-end">
-                  <Link
-                    to={`/ticket/${b.booking_id}`}
-                    className="text-xs bg-red-600 hover:bg-red-500 px-3 py-1.5 rounded"
-                  >
-                    {t("View ticket", "មើលសំបុត្រ")}
-                  </Link>
-                  {b.status === "CONFIRMED" && (
-                    <button
-                      onClick={() => cancel(b.booking_id)}
-                      className="text-xs bg-gray-800 hover:bg-gray-700 px-3 py-1.5 rounded"
-                    >
-                      {t("Cancel", "បោះបង់")}
-                    </button>
-                  )}
-                </div>
-              </div>
-            </div>
-          ))}
         </div>
-      )}
+
+        {error && <p className="ac-err">{error}</p>}
+
+        {!rows ? (
+          <div className="ac-spin"><Loader2 className="animate-spin" size={32} /></div>
+        ) : rows.length === 0 ? (
+          <div className="ac-empty">
+            <p>{t("No bookings yet.", "មិនទាន់មានការកក់ទេ។")}</p>
+            <Link to="/" className="ac-btn ac-btn-main">{t("Find a movie →", "រកភាពយន្ត →")}</Link>
+          </div>
+        ) : (
+          <>
+            <div className="ac-tabs" role="tablist">
+              {tabs.map((x) => (
+                <button
+                  key={x.key}
+                  role="tab"
+                  aria-selected={tab === x.key}
+                  className={`ac-tab ${tab === x.key ? "is-on" : ""}`}
+                  onClick={() => setTab(x.key)}
+                >
+                  {x.label} <b>{counts[x.key]}</b>
+                </button>
+              ))}
+            </div>
+
+            {shown.length === 0 ? (
+              <div className="ac-empty"><p>{t("Nothing here.", "គ្មានអ្វីនៅទីនេះទេ។")}</p></div>
+            ) : (
+              <div className="ac-list">
+                {shown.map((b) => {
+                  const off = b.status === "CANCELLED";
+                  const live = b.status === "CONFIRMED" || b.status === "PENDING";
+                  return (
+                    <article key={b.booking_id} className={`ac-card ${off ? "is-off" : ""}`}>
+                      {b.poster_url ? (
+                        <img className="ac-poster" src={b.poster_url} alt={b.title} />
+                      ) : (
+                        <div className="ac-poster" />
+                      )}
+                      <div className="ac-card-main">
+                        <div className="ac-card-top">
+                          <h2 className="ac-card-title">{b.title}</h2>
+                          {statusPill(b.status)}
+                        </div>
+
+                        <div className="ac-facts">
+                          <div className="ac-fact is-key"><small>{t("Date", "កាលបរិច្ឆេទ")}</small><b>{fmtDate(b.show_date, isKhmer)}</b></div>
+                          <div className="ac-fact is-key"><small>{t("Time", "ម៉ោង")}</small><b>{b.start_time}</b></div>
+                          <div className="ac-fact"><small>{t("Cinema", "រោងកុន")}</small><b>{b.cinema}</b></div>
+                          <div className="ac-fact"><small>{t("Hall", "សាល")}</small><b>{b.hall_name}</b></div>
+                        </div>
+
+                        <div className="ac-card-foot">
+                          <span className="ac-ref">
+                            {b.booking_ref}
+                            <em>${Number(b.total_price).toFixed(2)}</em>
+                          </span>
+                          <div className="ac-actions">
+                            <Link to={`/ticket/${b.booking_id}`} className="ac-btn ac-btn-main">
+                              <Ticket size={16} /> {t("View ticket", "មើលសំបុត្រ")}
+                            </Link>
+                            {live && (
+                              <button onClick={() => cancel(b.booking_id)} className="ac-btn ac-btn-ghost">
+                                <XCircle size={16} /> {t("Cancel", "បោះបង់")}
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </>
+        )}
+      </div>
     </div>
   );
 }

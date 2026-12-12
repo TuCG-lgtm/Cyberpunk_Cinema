@@ -3,12 +3,10 @@ import { Link } from "react-router-dom";
 import { Star, Clock, Loader2, CalendarDays } from "lucide-react";
 import { useLanguage } from "../../context/LanguageContext";
 import { MoviesAPI, ShowtimesAPI } from "../../api/client";
+import CyberBackground from "./CyberBackground";
+import CyberSections from "./CyberSections";
 
-/* 'YYYY-MM-DD' from the LOCAL date parts.
-   NOT toISOString(): that converts to UTC, so in Cambodia (UTC+7)
-   midnight on the 24th becomes '2026-07-23' and the strip asks the
-   server for the wrong day — today looks empty and screenings appear
-   to slide onto the following date. */
+/* 'YYYY-MM-DD' from the LOCAL date parts (not toISOString, which shifts to UTC). */
 function localISO(d) {
   return (
     d.getFullYear() +
@@ -19,7 +17,7 @@ function localISO(d) {
   );
 }
 
-/* next 7 days, starting today */
+/* next n days, starting today */
 function nextDays(n = 7) {
   const out = [];
   const today = new Date();
@@ -38,23 +36,40 @@ function nextDays(n = 7) {
   return out;
 }
 
+const pad = (n) => String(n).padStart(2, "0");
+
 export default function NowShowing() {
   const { t, isKhmer } = useLanguage();
-  const days = nextDays(7);
+  const [days] = useState(() => nextDays(7));
 
   const [tab, setTab] = useState("now"); // 'now' | 'soon'
   const [date, setDate] = useState(days[0].iso);
-  const [movies, setMovies] = useState(null);
+  const [byDay, setByDay] = useState(null); // { 'YYYY-MM-DD': [movies] }
   const [soon, setSoon] = useState(null);
 
-  // movies playing on the chosen day
+  // load all 7 days once, so we know which days have screenings
   useEffect(() => {
-    if (tab !== "now") return;
-    setMovies(null);
-    ShowtimesAPI.byDate(date)
-      .then(setMovies)
-      .catch(() => setMovies([]));
-  }, [date, tab]);
+    let alive = true;
+    Promise.all(
+      days.map((d) =>
+        ShowtimesAPI.byDate(d.iso)
+          .then((r) => [d.iso, r])
+          .catch(() => [d.iso, []])
+      )
+    ).then((entries) => {
+      if (!alive) return;
+      const map = Object.fromEntries(entries);
+      setByDay(map);
+      // if today is empty, jump to the first day that has screenings
+      if (!map[days[0].iso]?.length) {
+        const first = days.find((d) => map[d.iso]?.length);
+        if (first) setDate(first.iso);
+      }
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   // coming soon list
   useEffect(() => {
@@ -64,144 +79,182 @@ export default function NowShowing() {
       .catch(() => setSoon([]));
   }, [tab]);
 
+  const movies = byDay ? byDay[date] || [] : null;
   const list = tab === "now" ? movies : soon;
 
+  const tabClass = (active) =>
+    `cp-glitch-hover relative pb-2 text-2xl font-extrabold transition sm:text-4xl ${
+      active ? "text-white" : "text-gray-500 hover:text-cyan-300"
+    }`;
+
   return (
-    <section className="bg-black text-white py-12 px-4 sm:px-8">
-      <div className="max-w-7xl mx-auto">
-        {/* Tabs */}
-        <div className="flex items-center gap-4 mb-8">
-          <button
-            onClick={() => setTab("now")}
-            className={`text-2xl sm:text-3xl font-extrabold transition ${
-              tab === "now" ? "text-white" : "text-gray-600 hover:text-gray-400"
-            }`}
-          >
-            {t("Now Showing", "កំពុងបញ្ចាំង")}
-          </button>
-          <span className="text-gray-700 text-2xl">|</span>
-          <button
-            onClick={() => setTab("soon")}
-            className={`text-2xl sm:text-3xl font-extrabold transition ${
-              tab === "soon" ? "text-white" : "text-gray-600 hover:text-gray-400"
-            }`}
-          >
-            {t("Coming Soon", "នឹងមកដល់")}
-          </button>
-        </div>
+    <section className="cs-in-now relative isolate text-white">
+      {/* ONE background behind everything in this section (schedule + CyberSections) */}
+      <CyberBackground />
 
-        {/* Date strip — only for Now Showing */}
-        {tab === "now" && (
-          <div className="flex gap-2 sm:gap-3 mb-8 overflow-x-auto pb-2">
-            {days.map((d) => {
-              const active = d.iso === date;
-              return (
-                <button
-                  key={d.iso}
-                  onClick={() => setDate(d.iso)}
-                  className={`flex-none w-[86px] sm:w-24 rounded-xl border py-3 text-center transition ${
-                    active
-                      ? "border-red-600 bg-red-600/10 text-white"
-                      : "border-gray-800 bg-gray-900 text-gray-400 hover:border-gray-600"
-                  }`}
-                >
-                  <p className="text-[11px] uppercase tracking-wide">
-                    {d.isToday ? t("Today", "ថ្ងៃនេះ") : d.dow}
-                  </p>
-                  <p
-                    className={`text-2xl font-extrabold leading-tight ${
-                      active ? "text-red-500" : ""
-                    }`}
+      {/* CyberSections brings its own background; here we switch that one off */}
+      <style>{`
+        .cs-in-now .cs { background: none; }
+        .cs-in-now .cs::before, .cs-in-now .cs::after { display: none; }
+        .cs-in-now .cs-bg { display: none; }
+      `}</style>
+
+      {/* ---------- schedule ---------- */}
+      <div className="relative px-4 py-10 sm:px-6 sm:py-14">
+        <div className="mx-auto max-w-[1340px]">
+          {/* HUD label */}
+          <p className="mb-3 flex items-center gap-2 font-mono text-[11px] tracking-[0.3em] text-cyan-300">
+            <span className="cp-blink h-2 w-2 bg-red-500" />
+            {"// "}
+            {t("SCHEDULE", "កាលវិភាគ")}
+          </p>
+
+          {/* Tabs */}
+          <div className="mb-8 flex items-center gap-5 sm:gap-6">
+            <button onClick={() => setTab("now")} className={tabClass(tab === "now")}>
+              {t("Now Showing", "កំពុងបញ្ចាំង")}
+              {tab === "now" && (
+                <span className="absolute bottom-0 left-0 h-[3px] w-full bg-gradient-to-r from-cyan-400 to-red-600 shadow-[0_0_10px_rgba(255,0,60,0.8)]" />
+              )}
+            </button>
+            <span className="h-8 w-px bg-white/20" />
+            <button onClick={() => setTab("soon")} className={tabClass(tab === "soon")}>
+              {t("Coming Soon", "នឹងមកដល់")}
+              {tab === "soon" && (
+                <span className="absolute bottom-0 left-0 h-[3px] w-full bg-gradient-to-r from-cyan-400 to-red-600 shadow-[0_0_10px_rgba(255,0,60,0.8)]" />
+              )}
+            </button>
+          </div>
+
+          {/* Date strip: only for Now Showing */}
+          {tab === "now" && (
+            <div className="mb-10 flex gap-3 overflow-x-auto px-1 pb-4 pt-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:gap-[26px]">
+              {days.map((d) => {
+                const active = d.iso === date;
+                const hasShows = byDay ? byDay[d.iso]?.length > 0 : true;
+                return (
+                  <button
+                    key={d.iso}
+                    onClick={() => setDate(d.iso)}
+                    className={`cp-date group flex-none w-[120px] sm:w-[190px] ${active ? "cp-date-on" : ""}`}
                   >
-                    {d.day}
-                  </p>
-                  <p className="text-[11px] text-gray-500">{d.mon}</p>
-                </button>
-              );
-            })}
-          </div>
-        )}
+                    <div
+                      className={`cp-clip-sm p-[1.5px] transition ${
+                        active
+                          ? "cp-frame"
+                          : hasShows
+                          ? "bg-white/25 group-hover:bg-cyan-400"
+                          : "bg-white/10 group-hover:bg-white/30"
+                      }`}
+                    >
+                      <div
+                        className={`cp-clip-sm relative py-4 text-center ${
+                          hasShows ? "bg-black" : "bg-black/70"
+                        } ${active ? "text-white" : hasShows ? "text-gray-200" : "text-gray-600"}`}
+                      >
+                        {active && <span className="cp-blink absolute right-4 top-3 h-1.5 w-1.5 bg-red-500" />}
+                        <p className="font-mono text-xs uppercase tracking-[0.2em]">
+                          {d.isToday ? t("Today", "ថ្ងៃនេះ") : d.dow}
+                        </p>
+                        <p className={`text-3xl font-extrabold leading-tight ${active ? "cp-neon" : ""}`}>{d.day}</p>
+                        <p className="font-mono text-xs uppercase tracking-[0.2em]">{d.mon}</p>
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
-        {/* Grid */}
-        {!list ? (
-          <div className="flex justify-center py-16">
-            <Loader2 className="w-7 h-7 animate-spin text-red-500" />
-          </div>
-        ) : list.length === 0 ? (
-          <div className="text-center py-16 text-gray-500">
-            <CalendarDays className="w-10 h-10 mx-auto mb-3 opacity-40" />
-            <p>
-              {tab === "now"
-                ? t("No screenings on this day.", "គ្មានការបញ្ចាំងនៅថ្ងៃនេះទេ។")
-                : t("Nothing announced yet.", "មិនទាន់មានការប្រកាសទេ។")}
-            </p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-5">
-            {list.map((m) => (
-              <Link
-                key={m.id}
-                to={`/Detail/${m.id}`}
-                className="group relative rounded-xl overflow-hidden bg-gray-900 border border-gray-800 hover:border-red-500/60 transition-all duration-300 hover:-translate-y-1"
-              >
-                <div className="relative aspect-[2/3] overflow-hidden">
-                  <img
-                    src={m.poster}
-                    alt={isKhmer && m.titleKm ? m.titleKm : m.title}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                  />
+          {/* Poster grid */}
+          {!list ? (
+            <div className="flex justify-center py-16">
+              <Loader2 className="h-8 w-8 animate-spin text-cyan-400" />
+            </div>
+          ) : list.length === 0 ? (
+            <div className="py-16 text-center">
+              <CalendarDays className="mx-auto mb-3 h-10 w-10 text-cyan-400/60" />
+              <p className="cp-blink font-mono text-sm tracking-[0.3em] text-red-500">
+                {t("NO SIGNAL", "គ្មានសញ្ញា")}
+              </p>
+              <p className="mt-2 text-gray-400">
+                {tab === "now"
+                  ? t("No screenings on this day.", "គ្មានការបញ្ចាំងនៅថ្ងៃនេះទេ។")
+                  : t("Nothing announced yet.", "មិនទាន់មានការប្រកាសទេ។")}
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-5 sm:grid-cols-3 sm:gap-6 lg:grid-cols-4 lg:gap-[30px]">
+              {list.map((m, i) => (
+                <Link key={m.id} to={`/Detail/${m.id}`} className="cp-card group block">
+                  <div className="cp-clip-sm cp-card-frame p-[1.5px]">
+                    <div className="cp-clip-sm relative aspect-[2/3] overflow-hidden bg-gray-950">
+                      <img
+                        src={m.poster}
+                        alt={isKhmer && m.titleKm ? m.titleKm : m.title}
+                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+                      />
+                      <div className="cp-scan pointer-events-none absolute inset-0 opacity-60" />
 
-                  {/* ribbon */}
-                  {tab === "soon" ? (
-                    <span className="absolute top-2 left-2 bg-purple-600 text-[10px] font-bold px-2 py-1 rounded">
-                      {t("SOON", "ឆាប់ៗ")}
-                    </span>
-                  ) : (
-                    m.showCount > 0 && (
-                      <span className="absolute top-2 left-2 bg-red-600 text-[10px] font-bold px-2 py-1 rounded">
-                        {m.showCount} {t("shows", "ការបញ្ចាំង")}
-                      </span>
-                    )
-                  )}
+                      {/* ribbon */}
+                      {tab === "soon" ? (
+                        <span className="cp-clip-xs absolute left-2 top-2 bg-purple-600 px-2.5 py-1 font-mono text-[10px] font-bold tracking-widest">
+                          {t("SOON", "ឆាប់ៗ")}
+                        </span>
+                      ) : (
+                        m.showCount > 0 && (
+                          <span className="cp-clip-xs absolute left-2 top-2 bg-red-600 px-2.5 py-1 font-mono text-[10px] font-bold tracking-widest">
+                            {m.showCount} {t("SHOWS", "ការបញ្ចាំង")}
+                          </span>
+                        )
+                      )}
 
-                  {m.rating != null && (
-                    <span className="absolute top-2 right-2 bg-black/75 px-1.5 py-0.5 rounded flex items-center gap-1 text-[11px]">
-                      <Star className="w-3 h-3 fill-yellow-400 text-yellow-400" />
-                      {m.rating}
-                    </span>
-                  )}
+                      {m.rating != null && (
+                        <span className="cp-clip-xs absolute right-2 top-2 flex items-center gap-1 bg-black/80 px-2 py-1 font-mono text-[11px] text-cyan-300">
+                          <Star className="h-3 w-3 fill-yellow-300 text-yellow-300" />
+                          {m.rating}
+                        </span>
+                      )}
 
-                  {/* hover CTA */}
-                  <div className="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-transparent opacity-0 group-hover:opacity-100 transition">
-                    <span className="absolute bottom-3 left-0 right-0 text-center text-sm font-semibold">
-                      {tab === "now" ? t("Book now", "កក់ឥឡូវ") : t("View details", "មើលព័ត៌មាន")}
-                    </span>
+                      {/* hover CTA bar slides up */}
+                      <div className="absolute inset-x-0 bottom-0 translate-y-full transition-transform duration-300 group-hover:translate-y-0">
+                        <span className="block bg-red-600 py-3 text-center font-mono text-xs font-bold tracking-[0.25em] shadow-[0_0_18px_rgba(255,0,60,0.8)]">
+                          {tab === "now" ? t("BOOK NOW //", "កក់ឥឡូវ //") : t("DETAILS //", "ព័ត៌មាន //")}
+                        </span>
+                      </div>
+                    </div>
                   </div>
-                </div>
 
-                <div className="p-3">
-                  <h3 className="text-sm font-bold line-clamp-2 group-hover:text-red-500 transition">
-                    {isKhmer && m.titleKm ? m.titleKm : m.title}
-                  </h3>
-                  <p className="text-[11px] text-gray-500 mt-1 flex items-center gap-2">
-                    {m.runtime && (
-                      <span className="flex items-center gap-1">
-                        <Clock className="w-3 h-3" />
-                        {m.runtime}
-                      </span>
-                    )}
-                    {tab === "now" && m.fromPrice != null && (
-                      <span className="text-green-400">
-                        {t("from", "ចាប់ពី")} ${Number(m.fromPrice).toFixed(2)}
-                      </span>
-                    )}
-                    {tab === "soon" && m.releaseYear && <span>{m.releaseYear}</span>}
-                  </p>
-                </div>
-              </Link>
-            ))}
-          </div>
-        )}
+                  <div className="px-1 pt-3">
+                    <p className="font-mono text-[10px] tracking-[0.3em] text-cyan-300/70">#{pad(i + 1)}</p>
+                    <h3 className="line-clamp-1 text-sm font-bold transition group-hover:text-cyan-300 sm:text-base">
+                      {isKhmer && m.titleKm ? m.titleKm : m.title}
+                    </h3>
+                    <p className="mt-1 flex items-center gap-3 text-xs text-gray-400">
+                      {m.runtime && (
+                        <span className="flex items-center gap-1">
+                          <Clock className="h-3 w-3" />
+                          {m.runtime}
+                        </span>
+                      )}
+                      {tab === "now" && m.fromPrice != null && (
+                        <span className="font-mono text-yellow-300">
+                          {t("from", "ចាប់ពី")} ${Number(m.fromPrice).toFixed(2)}
+                        </span>
+                      )}
+                      {tab === "soon" && m.releaseYear && <span className="font-mono">{m.releaseYear}</span>}
+                    </p>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* ---------- locations, snacks and "why us" now live in the same section ---------- */}
+      <div className="relative">
+        <CyberSections />
       </div>
     </section>
   );

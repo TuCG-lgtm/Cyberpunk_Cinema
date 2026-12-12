@@ -1,4 +1,4 @@
-# 🪷 Lotus Cinema — Movie Ticket Booking System
+# 🪷 CyberpunkCinema — Movie Ticket Booking System
 
 Full-stack cinema booking web app.
 **React (Vite + Tailwind) → Node/Express REST API → Oracle Database**
@@ -43,7 +43,7 @@ npm start                 # → http://localhost:4000
 # 2. frontend (new terminal)
 cd frontend
 npm install
-npm run dev               # → http://localhost:5173
+npm run dev               # → http://localhost:5180
 ```
 
 **Demo logins**
@@ -113,7 +113,7 @@ npm install
 npm run build        # Express then serves it at http://localhost:4000
 ```
 
-Or `npm run dev` for hot-reload on :5173 (Vite proxies `/api` → :4000).
+Or `npm run dev` for hot-reload on :5180 (Vite proxies `/api` → :4000).
 
 ---
 

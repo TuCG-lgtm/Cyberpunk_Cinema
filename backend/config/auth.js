@@ -22,10 +22,25 @@ function auth(req, res, next) {
   }
 }
 
+// Like auth, but never rejects: sets req.user when a valid token is sent.
+function optionalAuth(req, res, next) {
+  const header = req.headers.authorization || '';
+  const token = header.startsWith('Bearer ') ? header.slice(7) : null;
+  if (token) { try { req.user = jwt.verify(token, SECRET); } catch {} }
+  next();
+}
+
 function managerOnly(req, res, next) {
   if (req.user?.role !== 'MANAGER')
     return res.status(403).json({ error: 'Manager access only' });
   next();
 }
 
-module.exports = { sign, auth, managerOnly };
+// Managers run the cinema; only customers buy tickets.
+function customerOnly(req, res, next) {
+  if (req.user?.role === 'MANAGER')
+    return res.status(403).json({ error: 'Managers cannot book tickets. Please use a customer account.' });
+  next();
+}
+
+module.exports = { sign, auth, optionalAuth, managerOnly, customerOnly };

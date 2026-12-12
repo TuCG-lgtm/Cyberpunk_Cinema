@@ -85,4 +85,26 @@ router.delete('/:id', auth, managerOnly, async (req, res) => {
   res.json({ ok: true });
 });
 
+// DELETE /api/concessions/:id/permanent  -> really delete (refused if it was ever ordered)
+router.delete('/:id/permanent', auth, managerOnly, async (req, res) => {
+  try {
+    const db = getDb();
+    const id = req.params.id;
+    const item = await db.prepare('SELECT item_id FROM concessions WHERE item_id = ?').get(id);
+    if (!item) return res.status(404).json({ error: 'Item not found' });
+
+    const used = await db.prepare('SELECT COUNT(*) AS n FROM booking_concessions WHERE item_id = ?').get(id);
+    if (Number(used.n) > 0)
+      return res.status(409).json({
+        error: 'This item was ordered before, so it cannot be deleted (it would break old bookings). Hide it instead.',
+      });
+
+    await db.prepare('DELETE FROM concessions WHERE item_id = ?').run(id);
+    res.json({ ok: true });
+  } catch (e) {
+    console.error('[concessions permanent delete]', e);
+    res.status(500).json({ error: 'Something went wrong', detail: e.message });
+  }
+});
+
 module.exports = router;

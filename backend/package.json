@@ -2,7 +2,7 @@
   "name": "lotus-cinema-backend",
   "version": "1.0.0",
   "type": "commonjs",
-  "description": "Node/Express API for Lotus Cinema — Oracle primary, SQLite demo fallback",
+  "description": "Node/Express API for CyberpunkCinema — Oracle primary, SQLite demo fallback",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
@@ -16,6 +16,7 @@
     "dotenv": "^16.4.5",
     "express": "^4.19.2",
     "jsonwebtoken": "^9.0.2",
+    "multer": "^2.5.0",
     "pg": "^8.23.0"
   },
   "optionalDependencies": {

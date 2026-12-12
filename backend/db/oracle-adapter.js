@@ -1,5 +1,5 @@
 /*
- * Oracle adapter for Lotus Cinema
+ * Oracle adapter for CyberpunkCinema
  * ------------------------------------------------------------
  * Exposes the SAME tiny surface as better-sqlite3 so the route
  * files work unchanged on both databases:

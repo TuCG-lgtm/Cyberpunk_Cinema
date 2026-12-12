@@ -3,7 +3,7 @@ import React, { createContext, useContext, useEffect, useState } from "react";
 const ThemeContext = createContext();
 export const useTheme = () => useContext(ThemeContext);
 
-const KEY = "lotus_theme";
+const KEY = "cyberpunk_theme";
 
 export function ThemeProvider({ children }) {
   // remembered choice, else follow the OS setting

@@ -35,7 +35,7 @@ router.post('/pay/:bookingId', auth, async (req, res) => {
   try {
     const pay = await acleda.createPayment({
       amountUsd: Number(b.total_price),
-      description: `Lotus Cinema - ${b.title}`.slice(0, 40),
+      description: `CyberpunkCinema - ${b.title}`.slice(0, 40),
       invoiceId: b.booking_ref,
     });
 

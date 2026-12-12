@@ -4,6 +4,10 @@ const { auth, managerOnly } = require('../config/auth');
 
 const router = express.Router();
 
+// Wraps an async route so a thrown/rejected error goes to Express's error
+// handler (see bottom of this file) instead of crashing the Node process.
+const ah = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+
 // attach genres array to a movie row
 async function withGenres(db, movie) {
   const genres = await db
@@ -36,15 +40,19 @@ async function withGenres(db, movie) {
 }
 
 // GET /api/movies?q=&genre=&status=
-router.get('/', async (req, res) => {
+router.get('/', ah(async (req, res) => {
   const db = getDb();
   const { q, genre, status } = req.query;
-  let sql = 'SELECT DISTINCT m.* FROM movies m';
+  // EXISTS instead of JOIN + DISTINCT: Oracle cannot DISTINCT over CLOB
+  // columns, so this keeps working if poster/banner/overview become CLOBs.
+  let sql = 'SELECT m.* FROM movies m';
   const where = [];
   const params = [];
   if (genre && genre !== 'All') {
-    sql += ' JOIN movie_genres mg ON mg.movie_id = m.movie_id JOIN genres g ON g.genre_id = mg.genre_id';
-    where.push('g.genre_name = ?');
+    where.push(
+      `EXISTS (SELECT 1 FROM movie_genres mg JOIN genres g ON g.genre_id = mg.genre_id
+               WHERE mg.movie_id = m.movie_id AND g.genre_name = ?)`
+    );
     params.push(genre);
   }
   if (status) {
@@ -57,24 +65,25 @@ router.get('/', async (req, res) => {
   }
   if (where.length) sql += ' WHERE ' + where.join(' AND ');
   sql += ' ORDER BY m.movie_id';
-  const rows = await db
-    .prepare(sql).all(...params);
+  const rows = await db.prepare(sql).all(...params);
   res.json(await Promise.all(rows.map((r) => withGenres(db, r))));
-});
+}));
 
 // GET /api/movies/genres
-router.get('/genres', async (req, res) => {
+router.get('/genres', ah(async (req, res) => {
   const db = getDb();
   const rows = await db
-    .prepare('SELECT genre_id, genre_name, genre_name_km FROM genres ORDER BY genre_name').all();
+    .prepare('SELECT genre_id, genre_name, genre_name_km FROM genres ORDER BY genre_name')
+    .all();
   res.json(rows.map((g) => ({ id: g.genre_id, name: g.genre_name, nameKm: g.genre_name_km })));
-});
+}));
 
 // GET /api/movies/:id  (detail + showtimes + reviews)
-router.get('/:id', async (req, res) => {
+router.get('/:id', ah(async (req, res) => {
   const db = getDb();
   const movie = await db
-    .prepare('SELECT * FROM movies WHERE movie_id = ?').get(req.params.id);
+    .prepare('SELECT * FROM movies WHERE movie_id = ?')
+    .get(req.params.id);
   if (!movie) return res.status(404).json({ error: 'Movie not found' });
 
   const showtimes = await db
@@ -111,32 +120,36 @@ router.get('/:id', async (req, res) => {
     avgStars: avg.a ? Math.round(avg.a * 10) / 10 : null,
     reviewCount: avg.n,
   });
-});
+}));
 
 // POST /api/movies/:id/reviews
-router.post('/:id/reviews', auth, async (req, res) => {
+router.post('/:id/reviews', auth, ah(async (req, res) => {
   const { stars, comment } = req.body || {};
   if (!stars || stars < 1 || stars > 5)
     return res.status(400).json({ error: 'Stars must be 1-5' });
   const db = getDb();
   try {
     await db
-.prepare(
-      'INSERT INTO reviews (user_id, movie_id, stars, review_text) VALUES (?,?,?,?)'
-    ).run(req.user.id, req.params.id, stars, comment || null);
+      .prepare(
+        'INSERT INTO reviews (user_id, movie_id, stars, review_text) VALUES (?,?,?,?)'
+      )
+      .run(req.user.id, req.params.id, stars, comment || null);
   } catch {
+    // NOTE: datetime('now') is SQLite syntax. On Oracle use CURRENT_TIMESTAMP
+    // (or SYSTIMESTAMP) unless your adapter translates it.
     await db
-.prepare(
-      `UPDATE reviews SET stars=?, review_text=?, created_at=datetime('now') WHERE user_id=? AND movie_id=?`
-    ).run(stars, comment || null, req.user.id, req.params.id);
+      .prepare(
+        `UPDATE reviews SET stars=?, review_text=?, created_at=datetime('now') WHERE user_id=? AND movie_id=?`
+      )
+      .run(stars, comment || null, req.user.id, req.params.id);
   }
   res.json({ ok: true });
-});
+}));
 
 /* ---------------- Manager CRUD ---------------- */
 
 // POST /api/movies  (create)
-router.post('/', auth, managerOnly, async (req, res) => {
+router.post('/', auth, managerOnly, ah(async (req, res) => {
   const db = getDb();
   const b = req.body || {};
   if (!b.title) return res.status(400).json({ error: 'Title is required' });
@@ -155,53 +168,89 @@ router.post('/', auth, managerOnly, async (req, res) => {
     );
   await setGenres(db, info.lastInsertRowid, b.genreIds);
   res.json({ id: info.lastInsertRowid });
-});
+}));
 
-// PUT /api/movies/:id  (update)
-router.put('/:id', auth, managerOnly, async (req, res) => {
+// PATCH /api/movies/:id/status  (NEW — status dropdown uses this)
+// Updates ONLY the status column, so it never re-sends poster/banner/overview
+// and can't hit ORA-01461 on long text.
+router.patch('/:id/status', auth, managerOnly, ah(async (req, res) => {
+  const { status } = req.body || {};
+  if (typeof status !== 'string' || !status.trim() || status.length > 30)
+    return res.status(400).json({ error: 'A valid status is required' });
+  const db = getDb();
+  await db
+    .prepare('UPDATE movies SET status=? WHERE movie_id=?')
+    .run(status.trim(), req.params.id);
+  res.json({ ok: true });
+}));
+
+// PUT /api/movies/:id  (full update — used by the Edit form)
+router.put('/:id', auth, managerOnly, ah(async (req, res) => {
   const db = getDb();
   const b = req.body || {};
   await db
-.prepare(
-    `UPDATE movies SET title=?,title_km=?,tagline=?,overview=?,release_year=?,release_date=?,
-     runtime=?,rating=?,language=?,production=?,base_price=?,poster_url=?,banner_url=?,trailer_url=?,status=?
-     WHERE movie_id=?`
-  ).run(
-    b.title, b.titleKm || null, b.tagline || null, b.overview || null,
-    b.releaseYear || null, b.releaseDate || null, b.runtime || null,
-    b.rating || null, b.language || 'English', b.production || null,
-    b.basePrice || 6, b.poster || null, b.banner || null, b.trailer || null,
-    b.status || 'NOW_SHOWING', req.params.id
-  );
+    .prepare(
+      `UPDATE movies SET title=?,title_km=?,tagline=?,overview=?,release_year=?,release_date=?,
+       runtime=?,rating=?,language=?,production=?,base_price=?,poster_url=?,banner_url=?,trailer_url=?,status=?
+       WHERE movie_id=?`
+    )
+    .run(
+      b.title, b.titleKm || null, b.tagline || null, b.overview || null,
+      b.releaseYear || null, b.releaseDate || null, b.runtime || null,
+      b.rating || null, b.language || 'English', b.production || null,
+      b.basePrice || 6, b.poster || null, b.banner || null, b.trailer || null,
+      b.status || 'NOW_SHOWING', req.params.id
+    );
   if (Array.isArray(b.genreIds)) await setGenres(db, req.params.id, b.genreIds);
   res.json({ ok: true });
-});
+}));
 
 // DELETE /api/movies/:id  (archive)
-router.delete('/:id', auth, managerOnly, async (req, res) => {
+router.delete('/:id', auth, managerOnly, ah(async (req, res) => {
   const db = getDb();
   await db
-.prepare("UPDATE movies SET status='ARCHIVED' WHERE movie_id=?").run(req.params.id);
+    .prepare("UPDATE movies SET status='ARCHIVED' WHERE movie_id=?")
+    .run(req.params.id);
   res.json({ ok: true });
-});
+}));
+
+// DELETE /api/movies/:id/permanent  (really delete; blocked if it has showtimes)
+router.delete('/:id/permanent', auth, managerOnly, ah(async (req, res) => {
+  const db = getDb();
+  const id = req.params.id;
+  const movie = await db.prepare('SELECT movie_id FROM movies WHERE movie_id = ?').get(id);
+  if (!movie) return res.status(404).json({ error: 'Movie not found' });
+
+  const st = await db.prepare('SELECT COUNT(*) AS n FROM showtimes WHERE movie_id = ?').get(id);
+  if (Number(st.n) > 0)
+    return res.status(409).json({
+      error: 'This movie has showtimes, so it cannot be deleted. Remove its showtimes first, or archive it instead.',
+    });
+
+  await db.prepare('DELETE FROM reviews WHERE movie_id = ?').run(id);
+  await db.prepare('DELETE FROM favorites WHERE movie_id = ?').run(id);
+  await db.prepare('DELETE FROM movie_genres WHERE movie_id = ?').run(id);
+  try { await db.prepare('DELETE FROM banner_slides WHERE movie_id = ?').run(id); } catch {}
+  await db.prepare('DELETE FROM movies WHERE movie_id = ?').run(id);
+  res.json({ ok: true });
+}));
 
 // Re-links a movie to its selected genres.
-//
-// Portability note: this used to be `INSERT OR IGNORE INTO movie_genres`,
-// which is SQLite-only syntax — Postgres throws a syntax error on `OR
-// IGNORE`, which crashed this route with no valid HTTP response, and the
-// browser reported that as a CORS failure (no response = no CORS header
-// to read, even though CORS itself was never the problem).
-//
-// The `OR IGNORE` was never actually load-bearing: the DELETE right
-// above always clears every existing genre link for this movie first,
-// so the INSERT that follows can never collide with an existing row.
-// A plain INSERT is correct here on SQLite, Oracle, and Postgres alike.
+// Plain INSERT is correct here: the DELETE just above clears every existing
+// link for this movie, so the INSERT can never collide.
 async function setGenres(db, movieId, genreIds) {
   if (!Array.isArray(genreIds)) return;
   await db.prepare('DELETE FROM movie_genres WHERE movie_id=?').run(movieId);
   const ins = db.prepare('INSERT INTO movie_genres (movie_id, genre_id) VALUES (?,?)');
   for (const gid of genreIds) await ins.run(movieId, gid);
 }
+
+// Error handler for this router: any error thrown above becomes a clean
+// JSON 500 instead of killing the server.
+// eslint-disable-next-line no-unused-vars
+router.use((err, req, res, next) => {
+  console.error('[movies route]', err);
+  res.status(500).json({ error: 'Something went wrong', detail: err.message });
+});
 
 module.exports = router;

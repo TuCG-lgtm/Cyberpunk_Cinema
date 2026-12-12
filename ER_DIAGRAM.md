@@ -1,4 +1,4 @@
-# Lotus Cinema — ER Diagram
+# CyberpunkCinema — ER Diagram
 
 Paste into [mermaid.live](https://mermaid.live) to view or export as an image.
 

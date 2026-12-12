@@ -3,3 +3,10 @@ node_modules/
 db/lotus.db
 db/lotus.db-wal
 db/lotus.db-shm
+backend/uploads/
+
+# database dump: contains real accounts (emails + password hashes), never publish
+SQL/lotus_oracle_seed.sql
+# old copies of the project that are separate git repositories
+lotus-cinema-backend/
+lotus-cinema-frontend/lotus-cinema-frontend-real/

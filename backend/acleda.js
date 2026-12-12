@@ -116,7 +116,7 @@ async function openSession({ txid, hash, amountKhr, description, invoiceId }) {
       purchaseAmount: String(amountKhr),
       purchaseCurrency: 'KHR',
       purchaseDate,
-      purchaseDesc: description || 'Lotus Cinema ticket',
+      purchaseDesc: description || 'CyberpunkCinema ticket',
       invoiceid: invoiceId || txid,
       item: '1',
       quantity: '1',
@@ -124,6 +124,7 @@ async function openSession({ txid, hash, amountKhr, description, invoiceId }) {
       operationType: '3', // 3 = KHQR
     },
   });
+
 
   const r = out.result || out;
   if (r.code !== undefined && Number(r.code) !== 0) {
@@ -144,7 +145,7 @@ function paymentPage({ sessionId, paymentTokenId, amountKhr, txid, description }
     action: `${c.base}/${c.path}/paymentPage.jsp`,
     fields: {
       merchantID: c.merchantId,
-      description: description || 'Lotus Cinema ticket',
+      description: description || 'CyberpunkCinema ticket',
       expirytime: '5',
       quantity: '1',
       item: '1',

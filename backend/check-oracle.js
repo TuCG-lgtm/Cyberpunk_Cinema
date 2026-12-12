@@ -11,7 +11,7 @@ const need = ['ORA_USER', 'ORA_PASSWORD', 'ORA_CONNECT'];
 const c = { ok: '\x1b[32m✓\x1b[0m', no: '\x1b[31m✗\x1b[0m', warn: '\x1b[33m!\x1b[0m' };
 
 (async () => {
-  console.log('\n  Lotus Cinema — Oracle check\n');
+  console.log('\n  CyberpunkCinema — Oracle check\n');
 
   // 1. env vars
   const missing = need.filter((k) => !process.env[k]);

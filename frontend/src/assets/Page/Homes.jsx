@@ -3,7 +3,7 @@ import { Play, Info } from "lucide-react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { useLanguage } from "../../context/LanguageContext";
-import { MoviesAPI } from "../../api/client";
+import { MoviesAPI, BannerAPI } from "../../api/client";
 import NowShowing from "./NowShowing";
 
 function Homes() {
@@ -11,21 +11,21 @@ function Homes() {
   const [loading, setLoading] = useState(true);
 
   // Movie rows now come from the database (was a hardcoded list of image URLs).
-  const [moviesData, setMoviesData] = useState({ trending: [], topRated: [], action: [] });
+  const [moviesData, setMoviesData] = useState({ trending: [] });
 
   useEffect(() => {
-    MoviesAPI.list({ status: "NOW_SHOWING" })
-      .then((all) => {
-        const withPoster = all.filter((m) => m.poster);
-        const byRating = [...withPoster].sort((a, b) => (b.rating || 0) - (a.rating || 0));
-        setMoviesData({
-          trending: withPoster.slice(0, 13),
-          topRated: byRating.slice(0, 13),
-          action: withPoster.filter((m) => m.genres.includes("Action")).slice(0, 13),
-        });
-      })
-      .catch(() => {})
-      .finally(() => setLoading(false));
+  Promise.all([
+    MoviesAPI.list({ status: "NOW_SHOWING" }),
+    BannerAPI.live().catch(() => ({ slides: [] })),
+  ])
+    .then(([all, banner]) => {
+      const withPoster = all.filter((m) => m.poster);
+      setMoviesData({
+        trending: banner.slides && banner.slides.length ? banner.slides : withPoster.slice(0, 13),
+      });
+    })
+    .catch(() => {})
+    .finally(() => setLoading(false));
   }, []);
 
   // Keep the cinematic intro on screen a moment, but never longer than the data fetch needs.
@@ -38,44 +38,37 @@ function Homes() {
   const [index, setIndex] = useState(0);
   const autoplayRef = useRef(null);
 
-  useEffect(() => {
-    if (!loading) {
-      autoplayRef.current = setInterval(() => {
-        setIndex((i) => (moviesData.trending.length ? (i + 1) % moviesData.trending.length : 0));
-      }, 6000);
-    }
-    return () => clearInterval(autoplayRef.current);
-  }, [loading, moviesData.trending.length]);
+    const dragStartX = useRef(null);
+  const [dragging, setDragging] = useState(false);
 
-  // Render movie section
-  const renderMovieSection = (title, movies) => (
-    <div className="px-4 py-6 sm:px-6 sm:py-10">
-      <h2 className="text-xl sm:text-2xl md:text-3xl font-bold mb-4 sm:mb-6">{title}</h2>
-      <div className="relative overflow-hidden">
-        <div
-          className="flex gap-3 sm:gap-4 md:gap-6 whitespace-nowrap animate-marquee"
-          onMouseEnter={(e) => (e.currentTarget.style.animationPlayState = "paused")}
-          onMouseLeave={(e) => (e.currentTarget.style.animationPlayState = "running")}
-        >
-          {[...movies, ...movies].map((movie, idx) => (
-            <Link
-              key={`${movie.id}-${idx}`}
-              to={`/Detail/${movie.id}`}
-              className="flex-none transform hover:scale-105 transition duration-300"
-            >
-              <img
-                src={movie.poster}
-                alt={movie.title}
-                title={movie.title}
-                className="w-32 h-48 sm:w-40 sm:h-60 md:w-52 md:h-72 object-cover rounded-lg shadow-lg"
-                draggable={false}
-              />
-            </Link>
-          ))}
-        </div>
-      </div>
-    </div>
-  );
+  // auto-advance every 6s (restarts whenever the slide changes)
+  useEffect(() => {
+    if (loading || !moviesData.trending.length) return;
+    const id = setTimeout(
+      () => setIndex((i) => (i + 1) % moviesData.trending.length),
+      6000
+    );
+    return () => clearTimeout(id);
+  }, [loading, index, moviesData.trending.length]);
+
+  const goTo = (i) => {
+    const n = moviesData.trending.length;
+    if (n) setIndex(((i % n) + n) % n);
+  };
+
+  // mouse / touch swipe
+  const onDragStart = (e) => {
+    if (e.target.closest("a, button")) return; // let buttons click normally
+    dragStartX.current = e.clientX;
+    setDragging(true);
+  };
+  const onDragEnd = (e) => {
+    if (dragStartX.current === null) return;
+    const dx = e.clientX - dragStartX.current;
+    dragStartX.current = null;
+    setDragging(false);
+    if (Math.abs(dx) > 60) goTo(index + (dx < 0 ? 1 : -1));
+  };
 
   // Show loading screen
   if (loading) {
@@ -486,79 +479,141 @@ function Homes() {
   }
 
   const heroMovie = moviesData.trending[index];
+const total = moviesData.trending.length;
+const pad = (n) => String(n).padStart(2, "0");
 
-  return (
-    <div className="bg-black text-white min-h-screen font-sans overflow-x-hidden">
-      {/* ===== HERO SLIDER ===== */}
-      <section className="relative h-[60vh] sm:h-[75vh] md:h-[90vh] flex items-end justify-start overflow-hidden">
-        <div className="absolute inset-0">
-          {moviesData.trending.map((movie, i) => (
-            <img
-              key={movie.id}
-              src={movie.banner || movie.poster}
-              alt={movie.title}
-              className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-700 ${
-                i === index ? "opacity-100" : "opacity-0"
-              }`}
-            />
-          ))}
-          <div className="absolute inset-0 bg-gradient-to-t from-black via-black/70 to-transparent" />
-        </div>
+return (
+  <div className="relative isolate bg-black text-white min-h-screen font-sans overflow-x-hidden">
+    {/* ===== BLURRED NEON GLOW BACKGROUND ===== */}
+    <div className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[900px] overflow-hidden">
+      {moviesData.trending.map((movie, i) => (
+        <img
+          key={movie.id}
+          src={movie.banner || movie.poster}
+          alt=""
+          aria-hidden="true"
+          className={`absolute inset-0 h-full w-full scale-125 object-cover blur-3xl transition-opacity duration-1000 ${
+            i === index ? "opacity-50" : "opacity-0"
+          }`}
+        />
+      ))}
+      <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_20%_0%,rgba(0,240,255,0.14),transparent_50%),radial-gradient(ellipse_at_80%_0%,rgba(255,0,60,0.2),transparent_50%)]" />
+      <div className="absolute inset-0 bg-gradient-to-b from-black/20 via-black/70 to-black" />
+    </div>
 
-        <div className="relative z-10 w-full max-w-3xl p-4 sm:p-6 md:p-10">
-          <p className="text-red-500 font-semibold tracking-widest text-xs sm:text-sm mb-2">
-            {t("NOW SHOWING", "កំពុងចាក់បញ្ចាំង")}
-          </p>
-          <h1 className="text-2xl sm:text-3xl md:text-5xl lg:text-6xl font-extrabold mb-3 sm:mb-4 drop-shadow-lg">
-            {heroMovie
-              ? isKhmer && heroMovie.titleKm
-                ? heroMovie.titleKm
-                : heroMovie.title
-              : t("Up Coming Movie !!", "ភាពយន្តដែលនឹងមកដល់ឆាប់ៗនេះ !!")}
-          </h1>
-          <p className="text-gray-300 text-sm sm:text-base md:text-lg max-w-2xl mb-4 sm:mb-6 line-clamp-2 sm:line-clamp-3">
-            {heroMovie?.overview ||
-              t(
-                "Book your seat at Lotus Cinema.",
-                "កក់កៅអីរបស់អ្នកនៅ Lotus Cinema។"
-              )}
-          </p>
+    {/* ===== CYBERPUNK HERO CARD ===== */}
+    <section className="mx-auto max-w-[1340px] px-4 pt-20 sm:px-6 md:pt-36">
+      <div className="cp-glow">
+        <div className="cp-clip cp-frame p-[2px]">
+          <div
+            className={`cp-clip relative h-[55vh] min-h-[380px] select-none overflow-hidden bg-gray-950 md:h-[620px] ${
+              dragging ? "cursor-grabbing" : "cursor-grab"
+            }`}
+            style={{ touchAction: "pan-y" }}
+            onPointerDown={onDragStart}
+            onPointerUp={onDragEnd}
+            onPointerLeave={onDragEnd}
+            onPointerCancel={onDragEnd}
+          >
+            {/* slides */}
+            {moviesData.trending.map((movie, i) => (
+              <img
+                key={movie.id}
+                src={movie.banner || movie.poster}
+                alt={movie.title}
+                draggable={false}
+                className={`pointer-events-none absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ${
+                  i === index ? "opacity-100" : "opacity-0"
+                }`}
+              />
+            ))}
+            <div className="absolute inset-0 bg-gradient-to-r from-black/90 via-black/45 to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
 
-          <div className="flex flex-col sm:flex-row gap-3 sm:gap-4">
-            <Link
-              to={heroMovie ? `/Detail/${heroMovie.id}` : "/Movie"}
-              className="flex items-center justify-center sm:justify-start gap-2 w-full sm:w-auto bg-red-600 text-white px-6 py-3 rounded-md font-semibold hover:bg-red-700 transition"
-            >
-              <Play size={18} /> {t("Book Now", "កក់ឥឡូវ")}
-            </Link>
-            <Link
-              to={heroMovie ? `/Detail/${heroMovie.id}` : "/Movie"}
-              className="flex items-center justify-center sm:justify-start gap-2 w-full sm:w-auto bg-gray-700 text-white px-6 py-3 rounded-md font-semibold hover:bg-gray-600 transition"
-            >
-              <Info size={18} /> {t("More Info", "ព័ត៌មានបន្ថែម")}
-            </Link>
+            {/* scanlines + moving scan beam */}
+            <div className="cp-scan pointer-events-none absolute inset-0" />
+            <div className="cp-beam pointer-events-none absolute inset-x-0 top-0" />
+
+            {/* HUD */}
+            <div className="pointer-events-none absolute left-6 top-5 flex items-center gap-2 font-mono text-[11px] tracking-[0.25em] text-cyan-300 sm:left-10">
+              <span className="cp-blink h-2 w-2 bg-red-500" />
+              LIVE // {pad(index + 1)}/{pad(total || 1)}
+            </div>
+            <div className="pointer-events-none absolute right-10 top-5 hidden font-mono text-[11px] tracking-[0.25em] text-yellow-300 sm:block">
+              SYS.ONLINE
+            </div>
+
+            {/* text */}
+            <div className="absolute inset-x-0 bottom-0 max-w-3xl p-5 pb-14 sm:p-8 sm:pb-16 md:p-12 md:pb-20">
+              <p className="mb-2 font-mono text-xs font-semibold tracking-widest text-cyan-300 sm:text-sm">
+                {"// "}
+                {t("NOW SHOWING", "កំពុងចាក់បញ្ចាំង")}
+              </p>
+              <h1
+                key={heroMovie?.id ?? "empty"}
+                className="cp-title mb-3 text-2xl font-extrabold sm:mb-4 sm:text-3xl md:text-5xl"
+              >
+                {heroMovie
+                  ? isKhmer && heroMovie.titleKm
+                    ? heroMovie.titleKm
+                    : heroMovie.title
+                  : t("Up Coming Movie !!", "ភាពយន្តដែលនឹងមកដល់ឆាប់ៗនេះ !!")}
+              </h1>
+              <p className="mb-5 max-w-2xl text-sm text-gray-300 line-clamp-2 sm:text-base md:mb-6 md:text-lg md:line-clamp-3">
+                {heroMovie?.overview ||
+                  t("Book your seat at CyberpunkCinema.", "កក់កៅអីរបស់អ្នកនៅ CyberpunkCinema។")}
+              </p>
+
+              <div className="flex flex-col gap-4 sm:flex-row">
+                <Link
+                  to={heroMovie?.link || (heroMovie ? `/Detail/${heroMovie.id}` : "/Movie")}
+                  className="cp-btn cp-btn-red"
+                >
+                  <span className="cp-btn-face bg-red-600 text-white">
+                    <Play size={18} className="cp-ico" /> {heroMovie?.buttonLabel || t("Book Now", "កក់ឥឡូវ")}
+                  </span>
+                </Link>
+                <Link
+                  to={heroMovie ? `/Detail/${heroMovie.id}` : "/"}
+                  className="cp-btn cp-btn-cyan"
+                >
+                  <span className="cp-btn-face bg-cyan-400/15 text-cyan-200 shadow-[inset_0_0_0_1px_rgba(0,240,255,0.7)] backdrop-blur hover:bg-cyan-400/25">
+                    <Info size={18} className="cp-ico" /> {t("More Info", "ព័ត៌មានបន្ថែម")}
+                  </span>
+                </Link>
+              </div>
+            </div>
+
+            {/* segmented slide indicators */}
+            <div className="absolute bottom-5 left-1/2 flex -translate-x-1/2 items-center gap-1.5">
+              {moviesData.trending.map((movie, i) => (
+                <button
+                  key={movie.id}
+                  onClick={() => goTo(i)}
+                  aria-label={`Slide ${i + 1}`}
+                  className={`h-1.5 transition-all duration-300 ${
+                    i === index
+                      ? "w-10 bg-red-600 shadow-[0_0_10px_rgba(255,0,60,0.9)]"
+                      : "w-5 bg-white/30 hover:bg-cyan-300"
+                  }`}
+                />
+              ))}
+            </div>
+
+            {/* autoplay progress bar */}
+            <div className="absolute inset-x-0 bottom-0 h-[3px] bg-white/10">
+              <div key={index} className="cp-progress h-full bg-gradient-to-r from-cyan-400 to-red-600" />
+            </div>
           </div>
         </div>
-      </section>
+      </div>
+    </section>
 
       {/* ===== NOW SHOWING / COMING SOON (date strip) ===== */}
       <NowShowing />
 
-      {/* ===== MOVIE SECTIONS ===== */}
-      {renderMovieSection(t("Trending Now", "កំពុងពេញនិយម"), moviesData.trending)}
-      {renderMovieSection(t("Top Rated", "ពិន្ទុខ្ពស់បំផុត"), moviesData.topRated)}
-      {renderMovieSection(t("Action & Adventure", "សកម្មភាព និងផ្សងព្រេង"), moviesData.action)}
-
       {/* ===== CUSTOM STYLES ===== */}
       <style>{`
-        .animate-marquee {
-          display: inline-flex;
-          animation: marquee 25s linear infinite;
-        }
-        @keyframes marquee {
-          0% { transform: translateX(0%); }
-          100% { transform: translateX(-50%); }
-        }
         .no-scrollbar::-webkit-scrollbar { display: none; }
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
       `}</style>

@@ -1,167 +1,440 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import "@fortawesome/fontawesome-free/css/all.min.css";
 import { useLanguage } from "../../context/LanguageContext";
 import { useAuth } from "../../context/AuthContext";
+import { AuthAPI } from "../../api/client";
+import CyberCity from "./CyberCity";
+import {
+  FIREBASE_ON,
+  sendFirebaseCode,
+  confirmFirebaseCode,
+  firebaseMessage,
+} from "../../firebase";
+
+const HERO =
+  "https://i.pinimg.com/1200x/f2/29/a2/f229a2bc3d6d129df681a33c475a9c3e.jpg";
+
+const cut = (n) =>
+  `polygon(0 0, calc(100% - ${n}px) 0, 100% ${n}px, 100% 100%, ${n}px 100%, 0 calc(100% - ${n}px))`;
+
+// Angular "cut-corner" box with a 1px neon border (border = outer background).
+function Cut({ n = 12, border = "bg-[#05d9e8]/35", focus = true, className = "", children }) {
+  return (
+    <div
+      className={`group p-px transition-colors ${border} ${
+        focus ? "focus-within:bg-[#05d9e8]" : ""
+      } ${className}`}
+      style={{ clipPath: cut(n) }}
+    >
+      <div className="bg-[#07050f]" style={{ clipPath: cut(n) }}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+const inputCls =
+  "flex-1 min-w-0 bg-transparent text-sm text-white placeholder-white/25 focus:outline-none tracking-wide";
+
+function Field({ label, children }) {
+  return (
+    <label className="block">
+      <span className="mb-1.5 block text-[10px] font-bold uppercase tracking-[0.25em] text-[#05d9e8]">
+        {label}
+      </span>
+      <Cut>
+        <div className="flex h-12 items-center gap-3 px-4">{children}</div>
+      </Cut>
+    </label>
+  );
+}
 
 function Login() {
   const { t } = useLanguage();
-  const { login, register } = useAuth();
+  const { login, verifyOtp, verifyFirebase } = useAuth();
+  const confirmation = useRef(null);
   const navigate = useNavigate();
 
   const [mode, setMode] = useState("login"); // 'login' | 'signup'
-  const [form, setForm] = useState({ username: "", email: "", password: "" });
+  const [method, setMethod] = useState("phone"); // 'username' | 'phone'
+  const [step, setStep] = useState("form"); // 'form' | 'code'
+  const [form, setForm] = useState({
+    username: "",
+    phone: "",
+    identifier: "",
+    password: "",
+    code: "",
+  });
+  const [showPw, setShowPw] = useState(false);
   const [error, setError] = useState("");
+  const [noAccount, setNoAccount] = useState(false);
+  const [devCode, setDevCode] = useState("");
+  const [cooldown, setCooldown] = useState(0);
   const [busy, setBusy] = useState(false);
 
+  const usePhone = mode === "signup" || method === "phone";
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+  const reset = (m, me) => {
+    if (m) setMode(m);
+    if (me) setMethod(me);
+    setNoAccount(false);
+    setStep("form");
+    setError("");
+    setDevCode("");
+    setForm((f) => ({ ...f, code: "" }));
+  };
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const id = setTimeout(() => setCooldown(cooldown - 1), 1000);
+    return () => clearTimeout(id);
+  }, [cooldown]);
+
+  const done = (user) => navigate(user.role === "MANAGER" ? "/manager" : "/");
+
+  const sendCode = async () => {
+    if (FIREBASE_ON) {
+      // 1) server checks the account state, 2) Firebase texts the code
+      await AuthAPI.phoneCheck({
+        phone: form.phone,
+        purpose: mode,
+        username: form.username,
+      });
+      try {
+        confirmation.current = await sendFirebaseCode(form.phone);
+      } catch (e) {
+        throw new Error(firebaseMessage(e));
+      }
+      setDevCode("");
+      setCooldown(30);
+      setStep("code");
+      return;
+    }
+    const res = await AuthAPI.otpRequest({
+      phone: form.phone,
+      purpose: mode,
+      username: form.username,
+    });
+    setDevCode(res.devCode || "");
+    setCooldown(30);
+    setStep("code");
+  };
 
   const submit = async (e) => {
     e.preventDefault();
     setError("");
+    setNoAccount(false);
     setBusy(true);
     try {
-      let user;
-      if (mode === "login") {
-        user = await login(form.email, form.password);
+      if (!usePhone) {
+        done(await login(form.identifier, form.password));
+      } else if (step === "form") {
+        await sendCode();
       } else {
-        user = await register({
-          username: form.username,
-          email: form.email,
-          password: form.password,
-        });
+        if (FIREBASE_ON) {
+          let idToken;
+          try {
+            idToken = await confirmFirebaseCode(confirmation.current, form.code);
+          } catch (e) {
+            throw new Error(firebaseMessage(e));
+          }
+          done(
+            await verifyFirebase({ idToken, purpose: mode, username: form.username })
+          );
+        } else {
+          done(await verifyOtp({ phone: form.phone, code: form.code }));
+        }
       }
-      navigate(user.role === "MANAGER" ? "/manager" : "/Movie");
     } catch (err) {
-      setError(err.message);
+      if (err.code === "NO_ACCOUNT") setNoAccount(true);
+      else setError(err.message);
     } finally {
       setBusy(false);
     }
   };
 
+  const resend = async () => {
+    setError("");
+    try {
+      await sendCode();
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  const submitLabel = !usePhone
+    ? t("Log In", "ចូលគណនី")
+    : step === "form"
+    ? t("Send Code", "ផ្ញើលេខកូដ")
+    : mode === "signup"
+    ? t("Create Account", "បង្កើតគណនី")
+    : t("Verify & Log In", "បញ្ជាក់ & ចូល");
+
   return (
-    <div
-      className="min-h-[100dvh] flex items-center justify-center bg-cover bg-center py-8 px-3 sm:px-6 md:px-10 relative"
-      style={{
-        backgroundImage:
-          "url('https://i.pinimg.com/1200x/19/8b/2f/198b2f01e73b905772279616eccc7c65.jpg')",
-      }}
-    >
-      {/* dark overlay so the card reads cleanly against any photo */}
-      <div className="absolute inset-0 bg-black/55" />
+    <div className="relative min-h-[100dvh] flex items-center justify-center overflow-hidden bg-[#07050f] px-3 py-8 sm:px-6 text-white">
+      <CyberCity />
+      <div id="recaptcha-container" />
 
-      <div className="relative w-full max-w-5xl border border-gray-700 rounded-2xl sm:rounded-[30px] p-2.5 sm:p-6 md:p-8 text-white font-sans bg-black/90 backdrop-blur-sm">
-        <div className="flex flex-col md:flex-row bg-black rounded-xl sm:rounded-[24px] overflow-hidden">
-          {/* Left — form */}
-          <div className="w-full md:w-1/2 bg-[#1A1A1A] px-5 py-6 sm:p-8 flex flex-col items-center justify-center">
-            <div className="flex flex-col items-center">
-              <img
-                src="/videos/logo.png"
-                alt="Logo"
-                className="w-14 sm:w-24 md:w-32 mb-2 drop-shadow-lg"
-              />
-              <h1 className="text-xl sm:text-2xl md:text-3xl font-bold text-[#a3c5b1] tracking-wide">
-                Lotus Cinema
-              </h1>
+      {/* card: gradient neon border + cut corners */}
+      <div
+        className="relative w-full max-w-5xl p-[2px] bg-gradient-to-br from-[#05d9e8] to-[#e11d2e]"
+        style={{ clipPath: cut(28) }}
+      >
+        <div
+          className="bg-[#07050f]/90 md:grid md:grid-cols-2"
+          style={{ clipPath: cut(28) }}
+        >
+          {/* Image panel */}
+          <div className="relative hidden md:block bg-black">
+            <img
+              src={HERO}
+              alt="Samurai"
+              className="absolute inset-0 h-full w-full object-contain"
+            />
+            <div className="absolute inset-0 bg-gradient-to-b from-black/80 via-transparent to-transparent" />
+            <div className="absolute top-0 left-0 right-0 p-8">
+              <p className="text-[11px] font-bold tracking-[0.4em] text-[#05d9e8]">
+                // CYBERPUNK CINEMA
+              </p>
+              <p className="mt-2 text-lg font-semibold leading-snug text-white/90">
+                {t(
+                  "Pick your seat. Own the night.",
+                  "ជ្រើសរើសកៅអីរបស់អ្នក។ ទទួលបានរាត្រីអស្ចារ្យ។"
+                )}
+              </p>
+            </div>
+            <div className="absolute bottom-4 left-8 flex items-center gap-2 text-[10px] tracking-[0.3em] text-[#e11d2e]">
+              <span className="h-2 w-2 bg-[#e11d2e]" /> SYSTEM ONLINE
+            </div>
+          </div>
+
+          {/* Form panel */}
+          <div className="flex flex-col justify-center px-6 py-10 sm:px-10 md:px-12">
+            <div className="flex items-end gap-5">
+              {[
+                ["login", t("Log In", "ចូលគណនី")],
+                ["signup", t("Sign Up", "ចុះឈ្មោះ")],
+              ].map(([m, label], i) => (
+                <React.Fragment key={m}>
+                  {i > 0 && <span className="mb-2 h-7 w-px bg-white/20" />}
+                  <button
+                    type="button"
+                    onClick={() => reset(m)}
+                    className={`relative pb-3 text-2xl sm:text-3xl font-black uppercase tracking-wider outline-none transition focus-visible:text-[#05d9e8] ${
+                      mode === m
+                        ? "text-white [text-shadow:0_0_14px_rgba(225,29,46,0.9),2px_0_#05d9e8]"
+                        : "text-white/30 hover:text-white/60"
+                    }`}
+                  >
+                    {label}
+                    {mode === m && (
+                      <span className="absolute left-0 bottom-0 h-[3px] w-full bg-gradient-to-r from-[#e11d2e] to-transparent" />
+                    )}
+                  </button>
+                </React.Fragment>
+              ))}
             </div>
 
-            {/* Mode toggle */}
-            <div className="mt-4 flex w-full max-w-[280px] gap-1 bg-[#111] rounded-lg p-1">
-              <button
-                onClick={() => setMode("login")}
-                className={`flex-1 text-xs sm:text-sm px-3 py-2 rounded-md font-semibold transition ${
-                  mode === "login" ? "bg-[#6e957e] text-[#0d0d0d]" : "text-[#a3c5b1]"
-                }`}
-              >
-                {t("LOGIN", "ចូលគណនី")}
-              </button>
-              <button
-                onClick={() => setMode("signup")}
-                className={`flex-1 text-xs sm:text-sm px-3 py-2 rounded-md font-semibold transition ${
-                  mode === "signup" ? "bg-[#6e957e] text-[#0d0d0d]" : "text-[#a3c5b1]"
-                }`}
-              >
-                {t("SIGN UP", "ចុះឈ្មោះ")}
-              </button>
-            </div>
-
-            <h2 className="text-center text-base sm:text-xl md:text-2xl font-semibold mt-4 mb-2">
-              {t("Welcome!", "សូមស្វាគមន៍!")}
-            </h2>
-
-            <p className="text-center text-[11px] sm:text-sm leading-relaxed text-gray-300 max-w-[260px] sm:max-w-xs">
-              {t(
-                "Welcome to Lotus Cinema. Log in to book seats, or sign up to get started.",
-                "សូមស្វាគមន៍មកកាន់ Lotus Cinema។ ចូលគណនីដើម្បីកក់កៅអី ឬចុះឈ្មោះថ្មី។"
-              )}
+            <p className="mt-5 text-xs text-white/70 tracking-wide">
+              {step === "code"
+                ? t(
+                    `Enter the 6-digit code sent to +855 ${form.phone}`,
+                    `បញ្ចូលលេខកូដ ៦ ខ្ទង់ដែលបានផ្ញើទៅ +855 ${form.phone}`
+                  )
+                : mode === "login"
+                ? t(
+                    "Log in with your phone number or username",
+                    "ចូលដោយលេខទូរស័ព្ទ ឬឈ្មោះអ្នកប្រើប្រាស់"
+                  )
+                : t(
+                    "Create an account with your phone number",
+                    "បង្កើតគណនីដោយប្រើលេខទូរស័ព្ទរបស់អ្នក"
+                  )}
             </p>
 
-            <form onSubmit={submit} className="mt-5 w-full max-w-[280px] space-y-2.5">
-              {mode === "signup" && (
-                <div className="relative">
-                  <i className="fa-solid fa-user absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs sm:text-sm"></i>
-                  <input
-                    type="text"
-                    value={form.username}
-                    onChange={set("username")}
-                    placeholder={t("Username", "ឈ្មោះអ្នកប្រើប្រាស់")}
-                    className="w-full h-10 sm:h-11 bg-transparent border border-[#3b3b3b] rounded-lg px-9 text-xs sm:text-sm focus:outline-none focus:border-[#6e957e] transition"
-                  />
-                </div>
+            <form onSubmit={submit} autoComplete="off" className="mt-5 space-y-4">
+              {mode === "login" && step === "form" && (
+                <Cut n={10} focus={false} border="bg-white/10">
+                  <div className="flex p-1 gap-1">
+                    {[
+                      ["username", t("Username", "ឈ្មោះអ្នកប្រើ")],
+                      ["phone", t("Phone Number", "លេខទូរស័ព្ទ")],
+                    ].map(([m, label]) => (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => reset(null, m)}
+                        className={`flex-1 py-2.5 text-xs font-bold uppercase tracking-widest outline-none transition ${
+                          method === m
+                            ? "bg-[#e11d2e] text-white shadow-[0_0_16px_rgba(225,29,46,0.55)]"
+                            : "text-white/50 hover:text-white"
+                        }`}
+                        style={{ clipPath: cut(8) }}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </Cut>
               )}
 
-              <div className="relative">
-                <i className="fa-solid fa-envelope absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs sm:text-sm"></i>
-                <input
-                  type="text"
-                  value={form.email}
-                  onChange={set("email")}
-                  placeholder={t("Email or username", "អ៊ីមែល ឬ ឈ្មោះ")}
-                  className="w-full h-10 sm:h-11 bg-transparent border border-[#3b3b3b] rounded-lg px-9 text-xs sm:text-sm focus:outline-none focus:border-[#6e957e] transition"
-                />
-              </div>
+              {step === "code" ? (
+                <>
+                  <Field label={t("Verification Code", "លេខកូដផ្ទៀងផ្ទាត់")}>
+                    <i className="fa-solid fa-key text-[#e11d2e] text-sm" />
+                    <input
+                      autoFocus
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      maxLength={6}
+                      value={form.code}
+                      onChange={(e) =>
+                        setForm({ ...form, code: e.target.value.replace(/\D/g, "") })
+                      }
+                      placeholder="••••••"
+                      className={`${inputCls} text-center text-xl font-bold tracking-[0.6em]`}
+                      required
+                    />
+                  </Field>
+                  {devCode && (
+                    <p className="border border-[#f9f002]/40 bg-[#f9f002]/10 px-3 py-2 text-[11px] tracking-wide text-[#f9f002]">
+                      DEMO MODE · {t("your code is", "លេខកូដរបស់អ្នកគឺ")}{" "}
+                      <b className="text-sm tracking-[0.3em]">{devCode}</b>
+                    </p>
+                  )}
+                  <div className="flex justify-between text-[11px] tracking-wider">
+                    <button
+                      type="button"
+                      onClick={() => reset()}
+                      className="text-white/50 hover:text-[#05d9e8]"
+                    >
+                      ← {t("Change number", "ប្តូរលេខ")}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={cooldown > 0}
+                      onClick={resend}
+                      className="text-[#05d9e8] disabled:text-white/30"
+                    >
+                      {cooldown > 0
+                        ? `${t("Resend in", "ផ្ញើឡើងវិញក្នុង")} ${cooldown}s`
+                        : t("Resend code", "ផ្ញើលេខកូដម្តងទៀត")}
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  {mode === "signup" && (
+                    <Field label={t("Username", "ឈ្មោះអ្នកប្រើប្រាស់")}>
+                      <i className="fa-solid fa-user text-[#e11d2e] text-sm" />
+                      <input
+                        type="text"
+                        name="new-username"
+                        autoComplete="off"
+                        value={form.username}
+                        onChange={set("username")}
+                        placeholder={t("Choose a username", "ជ្រើសរើសឈ្មោះ")}
+                        className={inputCls}
+                        required
+                      />
+                    </Field>
+                  )}
 
-              <div className="relative">
-                <i className="fa-solid fa-lock absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-xs sm:text-sm"></i>
-                <input
-                  type="password"
-                  value={form.password}
-                  onChange={set("password")}
-                  placeholder={t("Password", "ពាក្យសម្ងាត់")}
-                  className="w-full h-10 sm:h-11 bg-transparent border border-[#3b3b3b] rounded-lg px-9 text-xs sm:text-sm focus:outline-none focus:border-[#6e957e] transition"
-                />
-              </div>
+                  {usePhone ? (
+                    <Field label={t("Phone Number", "លេខទូរស័ព្ទ")}>
+                      <span className="flex shrink-0 items-center gap-2 border-r border-white/15 pr-3 text-sm">
+                        <img
+                          src="https://flagcdn.com/w40/kh.png"
+                          alt="KH"
+                          className="h-4 w-6 object-cover"
+                        />
+                        +855
+                      </span>
+                      <input
+                        type="tel"
+                        inputMode="tel"
+                        name="phone-number"
+                        autoComplete="off"
+                        value={form.phone}
+                        onChange={set("phone")}
+                        placeholder="12 345 678"
+                        className={inputCls}
+                        required
+                      />
+                    </Field>
+                  ) : (
+                    <>
+                      <Field label={t("Username or Email", "ឈ្មោះ ឬអ៊ីមែល")}>
+                        <i className="fa-solid fa-user text-[#e11d2e] text-sm" />
+                        <input
+                          type="text"
+                          autoComplete="username"
+                          value={form.identifier}
+                          onChange={set("identifier")}
+                          placeholder={t("Username or email", "ឈ្មោះ ឬអ៊ីមែល")}
+                          className={inputCls}
+                          required
+                        />
+                      </Field>
+                      <Field label={t("Password", "ពាក្យសម្ងាត់")}>
+                        <i className="fa-solid fa-lock text-[#e11d2e] text-sm" />
+                        <input
+                          type={showPw ? "text" : "password"}
+                          autoComplete="current-password"
+                          value={form.password}
+                          onChange={set("password")}
+                          placeholder={t("Password", "ពាក្យសម្ងាត់")}
+                          className={inputCls}
+                          required
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowPw(!showPw)}
+                          className="text-sm text-white/40 hover:text-[#05d9e8]"
+                          aria-label="Toggle password"
+                        >
+                          <i className={`fa-solid ${showPw ? "fa-eye-slash" : "fa-eye"}`} />
+                        </button>
+                      </Field>
+                    </>
+                  )}
+                </>
+              )}
 
-              {error && <p className="text-red-400 text-[11px] sm:text-xs">{error}</p>}
+              {noAccount && (
+                <p className="border border-[#e11d2e]/50 bg-[#e11d2e]/10 px-3 py-2 text-xs text-[#ff6b76]">
+                  ⚠{" "}
+                  {t(
+                    "This phone number hasn't been registered yet.",
+                    "លេខទូរស័ព្ទនេះមិនទាន់បានចុះឈ្មោះទេ។"
+                  )}{" "}
+                  <button
+                    type="button"
+                    onClick={() => reset("signup")}
+                    className="font-bold text-[#05d9e8] underline underline-offset-2"
+                  >
+                    {t("Sign up now", "ចុះឈ្មោះឥឡូវនេះ")}
+                  </button>
+                </p>
+              )}
+
+              {error && (
+                <p className="border border-[#e11d2e]/50 bg-[#e11d2e]/10 px-3 py-2 text-xs text-[#ff6b76]">
+                  ⚠ {error}
+                </p>
+              )}
 
               <button
                 type="submit"
                 disabled={busy}
-                className="w-full mt-2 bg-[#6e957e] text-[#0d0d0d] text-xs sm:text-sm py-2.5 rounded-lg font-semibold hover:bg-[#7da88d] transition disabled:opacity-60"
+                className="h-12 w-full bg-gradient-to-r from-[#e11d2e] to-[#b3121f] text-sm font-black uppercase tracking-[0.25em] text-white shadow-[0_0_24px_rgba(225,29,46,0.4)] transition hover:brightness-125 disabled:opacity-60"
+                style={{ clipPath: cut(14) }}
               >
-                {busy
-                  ? "…"
-                  : mode === "login"
-                  ? t("Log In", "ចូលគណនី")
-                  : t("Create Account", "បង្កើតគណនី")}
+                {busy ? "…" : submitLabel}
               </button>
             </form>
-
-            {/* Demo hint */}
-            <p className="text-[9.5px] sm:text-[10px] text-gray-500 mt-4 text-center leading-relaxed">
-              {t("Demo — Manager:", "សាកល្បង — អ្នកគ្រប់គ្រង:")} manager@lotus.com / manager123
-              <br />
-              {t("Customer:", "អតិថិជន:")} sophea@mail.com / user123
-            </p>
-          </div>
-
-          {/* Right — decorative banner, tablet/desktop only */}
-          <div className="hidden md:block md:w-1/2">
-            <img
-              src="https://i.pinimg.com/1200x/a4/56/84/a456849c8a44dde3e65a0821a0dce138.jpg"
-              alt="login-banner"
-              className="w-full h-full object-cover"
-            />
           </div>
         </div>
       </div>

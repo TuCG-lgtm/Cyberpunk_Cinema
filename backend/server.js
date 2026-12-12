@@ -3,7 +3,12 @@ require('dotenv').config({ quiet: true });   // loads backend/.env if present
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
-const { initDb, USE_ORACLE, USE_POSTGRES } = require('./db');
+const { initDb, getDb, USE_ORACLE, USE_POSTGRES } = require('./db');
+const { ensureBannerTable } = require('./db/banner-table');
+const { ensureSiteSettingsTable } = require('./db/site-settings-table');
+const { ensureOffersTable } = require('./db/offers-table');
+const { ensureRewardsTable } = require('./db/rewards-table');
+const { ensureLocationsTable } = require('./db/locations-table');
 
 const app = express();
 app.use(cors());
@@ -17,7 +22,16 @@ app.use('/api/bookings', require('./routes/bookings'));
 app.use('/api/favorites', require('./routes/favorites'));
 app.use('/api/concessions', require('./routes/concessions'));
 app.use('/api/acleda', require('./routes/acleda'));
+app.use('/api/bakong', require('./routes/bakong-route'));
 app.use('/api/manager', require('./routes/manager'));
+app.use('/api/banner', require('./routes/banner'));
+app.use('/api/uploads', require('./routes/uploads'));
+app.use('/api/home-combos', require('./routes/home-combos'));
+app.use('/api/offers', require('./routes/offers'));
+app.use('/api/collection', require('./routes/collection'));
+app.use('/api/messages', require('./routes/messages'));
+app.use('/api/notifications', require('./routes/notifications'));
+app.use('/api/locations', require('./routes/locations'));
 
 // One label used everywhere — health check, startup banner, error hints —
 // so all three always agree instead of drifting out of sync.
@@ -32,7 +46,7 @@ app.use(express.static(dist));
 app.get('*', (req, res, next) => {
   if (req.path.startsWith('/api/')) return next();
   res.sendFile(path.join(dist, 'index.html'), (err) => {
-    if (err) res.status(200).send('Lotus Cinema API is running. Build the React app (npm run build in /frontend) to serve the UI here, or run the frontend dev server on :5173.');
+    if (err) res.status(200).send('CyberpunkCinema API is running. Build the React app (npm run build in /frontend) to serve the UI here, or run the frontend dev server on :5173.');
   });
 });
 
@@ -40,9 +54,15 @@ const PORT = process.env.PORT || 4000;
 
 // Connect (and seed, in demo/Postgres-first-boot mode) BEFORE accepting requests.
 initDb()
-  .then(() => {
+  .then(async () => {
+    await ensureBannerTable(getDb());
+    await ensureSiteSettingsTable(getDb());
+    await ensureOffersTable(getDb());
+    await ensureRewardsTable(getDb());
+    await ensureLocationsTable(getDb());
+    require('./bookingLifecycle').startExpirySweeper(getDb);
     app.listen(PORT, () => {
-      console.log(`\n🪷  Lotus Cinema API  →  http://localhost:${PORT}   [${modeLabel}]`);
+      console.log(`\n🪷  CyberpunkCinema API  →  http://localhost:${PORT}   [${modeLabel}]`);
       console.log(`\n   Manager login:   manager@lotus.com  /  manager123`);
       console.log(`   Customer login:  sophea@mail.com    /  user123\n`);
     });
@@ -58,3 +78,6 @@ initDb()
     }
     process.exit(1);
   });
+  
+process.on('unhandledRejection', (err) => console.error('Unhandled rejection:', err));
+process.on('uncaughtException', (err) => console.error('Uncaught exception:', err));
