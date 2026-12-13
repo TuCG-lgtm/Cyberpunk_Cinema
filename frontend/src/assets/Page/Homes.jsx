@@ -5,13 +5,23 @@ import { motion } from "framer-motion";
 import { useLanguage } from "../../context/LanguageContext";
 import { MoviesAPI, BannerAPI } from "../../api/client";
 import NowShowing from "./NowShowing";
+import useReveal from "./useReveal";
+
+// The loading screen is only for opening the website: not when coming back to Home
+// from another page, not on a refresh, and not if you first opened some other page.
+const INTRO_KEY = "cc_intro_seen";
+const openedOnHome = window.location.pathname === "/";
+let homeCache = null; // keeps the slides so returning to Home is instant
+
+// the blocks below the hero that fade in as you reach them
+const REVEAL = ".cs-in-now .on-white:not(.cp-card .on-white), .cp-date, .cp-card, .cs-head, .cs-card, .cs-banner, .cs-combo";
 
 function Homes() {
   const { t, isKhmer } = useLanguage();
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => openedOnHome && !sessionStorage.getItem(INTRO_KEY));
 
   // Movie rows now come from the database (was a hardcoded list of image URLs).
-  const [moviesData, setMoviesData] = useState({ trending: [] });
+  const [moviesData, setMoviesData] = useState(() => homeCache || { trending: [] });
 
   useEffect(() => {
   Promise.all([
@@ -20,9 +30,10 @@ function Homes() {
   ])
     .then(([all, banner]) => {
       const withPoster = all.filter((m) => m.poster);
-      setMoviesData({
+      homeCache = {
         trending: banner.slides && banner.slides.length ? banner.slides : withPoster.slice(0, 13),
-      });
+      };
+      setMoviesData(homeCache);
     })
     .catch(() => {})
     .finally(() => setLoading(false));
@@ -33,6 +44,13 @@ function Homes() {
     const timer = setTimeout(() => setLoading(false), 8000);
     return () => clearTimeout(timer);
   }, []);
+
+  useEffect(() => {
+    if (!loading) sessionStorage.setItem(INTRO_KEY, "1");
+  }, [loading]);
+
+  const pageRef = useRef(null);
+  useReveal(pageRef, REVEAL, "footer.cpf", !loading);
 
   // === Hero Slider ===
   const [index, setIndex] = useState(0);
@@ -235,11 +253,12 @@ function Homes() {
             transition={{ duration: 1.5, repeat: Infinity }}
           />
 
-          <img
-            src="/videos/logo.png"
-            alt="Logo"
-            className="relative z-10 h-14 sm:h-20 md:h-24 w-auto logo-glow"
-          />
+          <div className="relative z-10 flex items-center gap-3 sm:gap-4">
+            <img src="/videos/Cyberpunk_Arasaka.png" alt="" className="h-14 sm:h-20 md:h-24 w-auto logo-glow" />
+            <span className="whitespace-nowrap font-['Mulish'] text-2xl font-extrabold text-white sm:text-4xl">
+              Cyberpunk<span className="text-red-500">Cinema</span>
+            </span>
+          </div>
 
           {/* Multiple scanning lines */}
           <motion.div className="absolute inset-0 overflow-hidden">
@@ -483,9 +502,12 @@ const total = moviesData.trending.length;
 const pad = (n) => String(n).padStart(2, "0");
 
 return (
-  <div className="relative isolate bg-black text-white min-h-screen font-sans overflow-x-hidden">
+  <>
+  {/* cyberpunk entrance: a neon scan line and two glitch bars sweep the screen once */}
+  <div className="home-fx" aria-hidden="true"><i /><i /><i /></div>
+  <div ref={pageRef} className="home-page home-in relative isolate bg-black text-white min-h-screen font-sans overflow-x-hidden">
     {/* ===== BLURRED NEON GLOW BACKGROUND ===== */}
-    <div className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-[900px] overflow-hidden">
+    <div className="home-glow pointer-events-none absolute inset-x-0 top-0 -z-10 h-[900px] overflow-hidden">
       {moviesData.trending.map((movie, i) => (
         <img
           key={movie.id}
@@ -618,6 +640,7 @@ return (
         .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
       `}</style>
     </div>
+  </>
   );
 }
 

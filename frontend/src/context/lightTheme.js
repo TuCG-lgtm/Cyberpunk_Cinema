@@ -1,7 +1,7 @@
-// White theme: the app is designed dark, with colours written all over Tailwind and
-// per-page <style> blocks. Instead of hand-writing a second copy, this reads every
-// stylesheet and builds a light-palette override of just its colours. Photos,
-// posters, video and QR codes are never touched.
+// The "white" theme: icy page, navy cards and bars, electric blue and cyan accents.
+// The app's colours are written all over Tailwind and per-page <style> blocks, so
+// this reads every stylesheet and builds an override that swaps the dark neon
+// palette for a blue one. Photos, posters, video and QR codes are never touched.
 
 const STYLE_ID = "light-theme";
 const COLOR_PROP = /^(--|color$|background|border|outline|box-shadow|text-shadow|filter|fill|stroke|caret-color|text-decoration|-webkit-text|accent-color|scrollbar)/;
@@ -59,28 +59,36 @@ function parse(token) {
 }
 
 const converted = new Map(); // the same colours repeat thousands of times
-function toLight(token, isShadow) {
-  const key = token + isShadow;
-  if (!converted.has(key)) converted.set(key, lighten(token, isShadow));
+function toLight(token, kind) {
+  const key = token + kind;
+  if (!converted.has(key)) converted.set(key, lighten(token, kind));
   return converted.get(key);
 }
 
-function lighten(token, isShadow) {
+const oklch = (L, C, H, a) => `oklch(${L.toFixed(3)} ${C.toFixed(3)} ${H.toFixed(1)} / ${a.toFixed(3)})`;
+
+function lighten(token, kind) {
   if (token.startsWith("url(")) return token;
   const c = parse(token);
   if (!c) return token;
-  let { L, C, H, a } = c;
-  if (isShadow && C < 0.09 && L < 0.45) {
-    a *= 0.3; // dark drop shadows stay shadows, only softer
-  } else if (C < 0.075) {
-    L = clamp(1.16 - L, 0.17, 0.985); // backgrounds, text, lines: flip lightness
-  } else if (L < 0.4) {
-    L = Math.min(0.94, 1.14 - L); // deep tints become pale tints
-    C *= 0.5;
-  } else {
-    L = Math.min(L, 0.57); // neon accents: same hue, deep enough to read on white
+  const { L, C, H, a } = c;
+  const hue = (H + 360) % 360;
+  if (C >= 0.11 && L >= 0.45) {
+    // red -> electric blue (lighter when it is text on a navy panel)
+    if (hue < 40 || hue > 350) {
+      return kind === "text" ? oklch(0.72, 0.16, 250, a) : oklch(Math.min(Math.max(L, 0.52), 0.58), 0.22, 262, a);
+    }
+    if (hue >= 180 && hue < 240) return oklch(Math.min(L, 0.86), 0.13, 215, a); // neon cyan
+    if (L >= 0.4) return token;
   }
-  return `oklch(${L.toFixed(3)} ${C.toFixed(3)} ${H.toFixed(1)} / ${a.toFixed(3)})`;
+  if (kind === "keep") return token; // shadows and masks
+  if (L < 0.4 && kind !== "text") return oklch(0.215 + L * 0.62, 0.095, 266, a); // dark surface -> navy
+  if (kind === "text" && L > 0.93 && C < 0.03) return oklch(0.96, 0.012, 260, a); // white text -> icy white
+  // dim greys and lavenders: periwinkle, and light enough to read on navy
+  if (C < 0.14 && L >= 0.35 && L <= 0.93 && (C < 0.05 || (hue >= 220 && hue < 320))) {
+    return oklch(kind === "text" ? Math.max(L, 0.76) : L, 0.055, 272, a);
+  }
+  return token;
 }
 
 // split on a separator, ignoring separators inside brackets or quotes
@@ -99,53 +107,20 @@ function split(text, sep) {
   return out.map((s) => s.trim()).filter(Boolean);
 }
 
-// rules that paint a control (not a panel or a neon border frame)
-const CONTROL = /btn|button|tag|badge|chip|cta|pill|tab|step|primary|active|\.on(?![\w-])/i;
+const kindOf = (prop, value) => {
+  if (prop.includes("shadow") || prop.includes("mask") || value.includes("drop-shadow")) return "keep";
+  return prop === "color" || prop === "-webkit-text-fill-color" ? "text" : "paint";
+};
 
-const PLAIN_TEXT = /^(#[0-9a-f]{3,8}|white|black|rgba?\([^)]*\))(\s*!important)?$/i;
-
-function declarations(style, selector = "") {
-  const list = split(style.cssText, ";").map((d) => {
+function declarations(style) {
+  return split(style.cssText, ";").map((d) => {
     const i = d.indexOf(":");
-    return [d.slice(0, i).trim(), d.slice(i + 1).trim()];
-  }).filter(([prop]) => COLOR_PROP.test(prop));
-
-  const out = list.map(([prop, value]) => {
-    const isShadow = prop.includes("shadow") || value.includes("drop-shadow");
-    return `${prop}:${value.replace(COLOR, (t) => toLight(t, isShadow))}`;
-  });
-
-  // Text on a solid accent button, tag or tab is always white.
-  const clipped = list.some(([prop, value]) => prop.includes("background-clip") && value === "text");
-  const isControl = CONTROL.test(selector) ||
-    list.some(([prop, value]) => prop === "color" && PLAIN_TEXT.test(value));
-  // a sized or non-repeating background is an underline or stripe, not a fill
-  const partial = list.some(([prop, value]) => prop === "background-size" || value.includes("no-repeat"));
-  if (!clipped && !partial && isControl && list.some(isSolidFill)) out.push("color:#fff");
-  return out.join(";");
-}
-
-// custom properties seen so far, so `background: var(--md-red)` can be judged too
-const vars = new Map();
-const resolve = (value, depth = 0) => value.replace(/var\((--[\w-]+)(?:,[^()]*)?\)/g,
-  (m, name) => (depth < 4 && vars.has(name) ? resolve(vars.get(name), depth + 1) : m));
-
-function isSolidFill([prop, value]) {
-  if (!/^background(-color|-image)?$/.test(prop)) return false;
-  const colors = (resolve(value).match(COLOR) || []).filter((t) => !t.startsWith("url(")).map(parse);
-  return colors.length > 0 && !resolve(value).includes("transparent") &&
-    colors.every((c) => c && c.C >= 0.12 && c.L >= 0.4 && c.a > 0.8);
-}
-
-function collectVars(rules) {
-  for (const rule of rules) {
-    if (rule instanceof CSSStyleRule) {
-      for (const name of rule.style) {
-        if (name.startsWith("--") && !vars.has(name)) vars.set(name, rule.style.getPropertyValue(name).trim());
-      }
-    }
-    if (rule.cssRules) collectVars(rule.cssRules);
-  }
+    const prop = d.slice(0, i).trim(), value = d.slice(i + 1).trim();
+    if (!COLOR_PROP.test(prop)) return "";
+    // the text colour variable behind Tailwind's text-white
+    const kind = prop === "--color-white" ? "text" : kindOf(prop, value);
+    return `${prop}:${value.replace(COLOR, (t) => toLight(t, kind))}`;
+  }).filter(Boolean).join(";");
 }
 
 function scope(selectorText) {
@@ -162,7 +137,7 @@ function convert(rules, nested) {
   for (const rule of rules) {
     if (rule instanceof CSSStyleRule) {
       if (rule.selectorText.includes(".light")) continue;
-      const body = declarations(rule.style, rule.selectorText) + ";" + (rule.cssRules?.length ? convert(rule.cssRules, true) : "");
+      const body = declarations(rule.style) + ";" + (rule.cssRules?.length ? convert(rule.cssRules, true) : "");
       if (body !== ";") out += `${nested ? rule.selectorText : scope(rule.selectorText)}{${body}}`;
     } else if (rule instanceof CSSKeyframesRule) {
       let frames = "";
@@ -189,10 +164,6 @@ const sheets = new Map();
 function build() {
   let css = "";
   for (const sheet of document.styleSheets) {
-    if (sheet.ownerNode?.id === STYLE_ID) continue;
-    try { collectVars(sheet.cssRules); } catch { /* cross-origin */ }
-  }
-  for (const sheet of document.styleSheets) {
     const node = sheet.ownerNode;
     if (node?.id === STYLE_ID) continue;
     const key = node?.textContent || sheet.href || "";
@@ -211,7 +182,7 @@ function build() {
     style.media = "screen"; // printing keeps the print styles the pages already have
   }
   if (style.textContent !== css) style.textContent = css;
-  if (style !== document.body.lastElementChild) document.body.appendChild(style);
+  if (style !== document.head.firstChild) document.head.prepend(style);
 }
 
 const touchesStyle = (m) => {

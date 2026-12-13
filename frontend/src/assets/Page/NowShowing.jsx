@@ -103,14 +103,14 @@ export default function NowShowing() {
       <div className="relative px-4 py-10 sm:px-6 sm:py-14">
         <div className="mx-auto max-w-[1340px]">
           {/* HUD label */}
-          <p className="mb-3 flex items-center gap-2 font-mono text-[11px] tracking-[0.3em] text-cyan-300">
+          <p className="on-white mb-3 flex items-center gap-2 font-mono text-[11px] tracking-[0.3em] text-cyan-300">
             <span className="cp-blink h-2 w-2 bg-red-500" />
             {"// "}
             {t("SCHEDULE", "កាលវិភាគ")}
           </p>
 
           {/* Tabs */}
-          <div className="mb-8 flex items-center gap-5 sm:gap-6">
+          <div className="on-white mb-8 flex items-center gap-5 sm:gap-6">
             <button onClick={() => setTab("now")} className={tabClass(tab === "now")}>
               {t("Now Showing", "កំពុងបញ្ចាំង")}
               {tab === "now" && (
@@ -225,7 +225,7 @@ export default function NowShowing() {
                     </div>
                   </div>
 
-                  <div className="px-1 pt-3">
+                  <div className="on-white px-1 pt-3">
                     <p className="font-mono text-[10px] tracking-[0.3em] text-cyan-300/70">#{pad(i + 1)}</p>
                     <h3 className="line-clamp-1 text-sm font-bold transition group-hover:text-cyan-300 sm:text-base">
                       {isKhmer && m.titleKm ? m.titleKm : m.title}

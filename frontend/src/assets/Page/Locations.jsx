@@ -55,7 +55,7 @@ export default function Locations() {
 
       <div className="relative mx-auto max-w-[1340px] px-4 sm:px-6">
         {/* heading */}
-        <div className="mb-10">
+        <div className="on-white mb-10">
           <p className="mb-3 flex items-center gap-2 font-mono text-[11px] tracking-[0.3em] text-cyan-300">
             <span className="cp-blink h-2 w-2 bg-red-500" />
             {"// "}{t("LOCATIONS", "ទីតាំង")}

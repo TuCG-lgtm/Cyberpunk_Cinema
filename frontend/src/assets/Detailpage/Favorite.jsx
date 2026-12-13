@@ -258,7 +258,7 @@ function Favorites() {
   return shell(
     <>
       {/* heading */}
-      <div className="cp-rise mb-10 text-center">
+      <div className="on-white cp-rise mb-10 text-center">
         <div className="flex justify-center"><Eyebrow>{t("COLLECTION", "បណ្តុំ")}</Eyebrow></div>
         <h1 className="cp-glitch-hover mt-3 inline-block text-3xl font-extrabold sm:text-5xl">{t("My Movie Collection", "បណ្តុំភាពយន្តរបស់ខ្ញុំ")}</h1>
         <div className="mx-auto mt-3 h-[3px] w-24 bg-gradient-to-r from-cyan-400 to-red-600 shadow-[0_0_10px_rgba(255,0,60,0.8)]" />
@@ -314,7 +314,7 @@ function Favorites() {
       </div>
 
       {/* rewards */}
-      <div className="mb-6 text-center">
+      <div className="on-white mb-6 text-center">
         <div className="flex justify-center"><Eyebrow>{t("REWARDS", "រង្វាន់")}</Eyebrow></div>
         <h2 className="mt-2 text-2xl font-extrabold sm:text-3xl"><Gift size={24} className="mr-2 inline text-red-500" />{t("Spend your points", "ប្រើពិន្ទុរបស់អ្នក")}</h2>
       </div>
@@ -384,13 +384,13 @@ function Favorites() {
       )}
 
       {/* collection */}
-      <div className="mb-8 mt-14 text-center">
+      <div className="on-white mb-8 mt-14 text-center">
         <div className="flex justify-center"><Eyebrow>{t("YOUR MOVIES", "ភាពយន្តរបស់អ្នក")}</Eyebrow></div>
         <h2 className="cp-glitch-hover mt-2 inline-block text-2xl font-extrabold sm:text-4xl">{t("Your Collection", "បណ្តុំរបស់អ្នក")}</h2>
         <div className="mx-auto mt-3 h-[3px] w-24 bg-gradient-to-r from-cyan-400 to-red-600 shadow-[0_0_10px_rgba(255,0,60,0.8)]" />
       </div>
 
-      <div className="mb-10 flex flex-wrap items-center justify-center gap-x-8 gap-y-3">
+      <div className="on-white mb-10 flex flex-wrap items-center justify-center gap-x-8 gap-y-3">
         {tabs.map(([k, label, count]) => (
           <button key={k} onClick={() => setTab(k)} className={tabClass(tab === k)}>
             {label} <span className="font-mono text-xs text-gray-500">{count}</span>

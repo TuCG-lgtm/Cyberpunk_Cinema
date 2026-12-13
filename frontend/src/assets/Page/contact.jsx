@@ -189,7 +189,7 @@ function Contact() {
 
       <div className="relative mx-auto max-w-[1340px] px-4 sm:px-6">
         {/* heading */}
-        <div className="mb-12">
+        <div className="on-white mb-12">
           <p className="mb-3 flex items-center gap-2 font-mono text-[11px] tracking-[0.3em] text-cyan-300">
             <span className="cp-blink h-2 w-2 bg-red-500" />
             {"// "}
@@ -246,7 +246,7 @@ function Contact() {
 
           {/* ---------- details ---------- */}
           <div className="space-y-5">
-            <h2 className="flex items-center gap-3 text-xl font-extrabold sm:text-2xl">
+            <h2 className="on-white flex items-center gap-3 text-xl font-extrabold sm:text-2xl">
               <span className="h-5 w-1 bg-red-600 shadow-[0_0_10px_rgba(255,0,60,0.9)]" />
               {t("Get in Touch", "ទាក់ទងមកយើង")}
             </h2>

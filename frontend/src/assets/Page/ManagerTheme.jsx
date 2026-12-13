@@ -120,7 +120,7 @@ export default function ManagerFrame({ user, tabs, tab, setTab, t, children }) {
                 {group.en && (
                   collapsed
                     ? <div className="my-2 hidden h-px bg-cyan-300/20 lg:block" aria-label={t(group.en, group.km)} />
-                    : <p className="mb-1.5 mt-2 hidden px-1 font-mono text-[10px] tracking-[0.3em] text-cyan-300/70 lg:block">
+                    : <p className="on-white mb-1.5 mt-2 hidden px-1 font-mono text-[10px] tracking-[0.3em] text-cyan-300/70 lg:block">
                         {"// "}{t(group.en, group.km)}
                       </p>
                 )}
@@ -172,7 +172,7 @@ export default function ManagerFrame({ user, tabs, tab, setTab, t, children }) {
 
         {/* ---------- Content ---------- */}
         <main className="min-w-0">
-          <div className="mb-8">
+          <div className="on-white mb-8">
             <p className="mb-3 flex items-center gap-2 font-mono text-[11px] tracking-[0.3em] text-cyan-300">
               <span className="cp-blink h-2 w-2 bg-red-500" />
               {"// "}

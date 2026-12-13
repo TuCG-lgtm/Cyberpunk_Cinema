@@ -358,16 +358,185 @@ body {
 @keyframes pf-out { from { opacity: 1; } to { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .pf-in, .pf-out { animation-duration: 0.01s; } }
 
-/* White theme: colours are converted by context/lightTheme.js. These cover
-   what it can't reach: text utilities on solid buttons, inline styles and the
-   SVG city behind the login page. */
-html.light :is(.bg-red-500, .bg-red-600, .bg-red-700, .bg-red-800),
-html.light :is(button, a):is([class*="from-red-"], [class*="from-[#"]) { --color-white: #fff; }
-html.light [style^="color: rgb(255, 255, 255)"],
-html.light [style*="; color: rgb(255, 255, 255)"] { color: #16161f !important; }
-/* the login artwork is drawn on black, so its panel stays dark */
-html.light .login-art { --color-black: #000; --color-white: #fff; }
-/* the neon yellow "Legend" rank is set inline */
-html.light [style*="rgb(249, 240, 2)"] { color: #8a7500 !important; }
-html.light .cc-city { filter: invert(1) hue-rotate(180deg); }
+/* ============================================================
+   Home entrance: the page flickers in while a scan line sweeps down
+   ============================================================ */
+.home-in { animation: home-in 0.9s ease-out; }
+@keyframes home-in {
+  0%   { opacity: 0; transform: translateY(18px) skewX(0deg); filter: brightness(2.2) saturate(1.8); }
+  18%  { opacity: 0.85; transform: translateY(12px) skewX(-1.2deg); }
+  24%  { opacity: 0.25; transform: translateY(11px) translateX(-10px); }
+  32%  { opacity: 0.95; transform: translateY(8px) translateX(8px) skewX(0.8deg); }
+  40%  { opacity: 0.6; transform: translateY(6px); filter: brightness(1.5) saturate(1.4); }
+  100% { opacity: 1; transform: none; filter: none; }
+}
+.home-fx { position: fixed; inset: 0; z-index: 45; pointer-events: none; overflow: hidden; }
+.home-fx i { position: absolute; left: 0; width: 100%; opacity: 0; }
+.home-fx i:nth-child(1) {
+  top: 0; height: 140px;
+  background: linear-gradient(to bottom, transparent, rgba(0, 240, 255, 0.22) 92%, #00f0ff);
+  animation: home-scan 0.9s cubic-bezier(0.4, 0, 0.6, 1) forwards;
+}
+.home-fx i:nth-child(2) { top: 28%; height: 14px; background: #ff003c; animation: home-glitch 0.55s steps(1) forwards; }
+.home-fx i:nth-child(3) { top: 63%; height: 6px; background: #00f0ff; animation: home-glitch 0.55s steps(1) 0.1s forwards; }
+@keyframes home-scan {
+  0%   { transform: translateY(-140px); opacity: 1; }
+  85%  { opacity: 1; }
+  100% { transform: translateY(100vh); opacity: 0; }
+}
+@keyframes home-glitch {
+  0%   { opacity: 0.55; transform: translateX(-40%); }
+  25%  { opacity: 0; }
+  45%  { opacity: 0.4; transform: translateX(30%); }
+  70%  { opacity: 0.2; transform: translateX(-12%); }
+  100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-in { animation: none; }
+  .home-fx { display: none; }
+}
 
+/* blocks fading in on scroll (assets/Page/useReveal.js) */
+[data-rv="wait"] { opacity: 0; }
+[data-rv="in"] { animation: rv-in 0.75s cubic-bezier(0.2, 0.7, 0.2, 1) var(--rv-delay, 0ms) backwards; }
+/* never print a page with blocks still waiting to fade in */
+@media print { [data-rv] { opacity: 1 !important; animation: none !important; } }
+@keyframes rv-in {
+  from { opacity: 0; translate: 0 34px; filter: blur(7px) brightness(1.8); }
+  to   { opacity: 1; translate: 0 0; filter: blur(0) brightness(1); }
+}
+
+/* ============================================================
+   WHITE THEME
+   Blue cyberpunk: an icy page with navy to electric blue cards and bars. context/lightTheme.js swaps
+   the dark colours; these rules paint the page itself. Text that sits
+   straight on the page is marked "on-white" and switches to ink colours.
+   ============================================================ */
+html.light, html.light body { background: #e6ecf9; }
+html.light :is(.min-h-screen.bg-black, .min-h-screen.bg-gray-950, .relative.isolate.bg-black, .md, .bk-page, .ac-page, .pf-page) { background: #e6ecf9; }
+html.light .home-glow { display: none; }
+/* the city behind the login page fades into the page */
+html.light .cc-city { filter: invert(1) hue-rotate(180deg) saturate(0.7); opacity: 0.55; }
+/* the login artwork is drawn on black, so its panel stays black */
+html.light .login-art { --color-black: #000; }
+
+/* ink colours for text on the pale page (Tailwind reads these variables) */
+html.light .cp-neon:is(.on-white *) { text-shadow: none; }
+
+/* the same for the pages that style their headings with their own classes */
+html.light .cs-head :is(.cs-title) { color: #0b1a45; text-shadow: none; }
+html.light .cs-head .cs-sub { color: #47568a; }
+html.light .cs-head :is(.cs-eyebrow, .cs-link) { color: #1d4ed8; }
+html.light .md { --muted: #47568a; }
+html.light :is(.md-bread b, .md-title, .md-rvsum, .md-overview) { color: #0b1a45; }
+html.light .md-eyebrow { color: #1d4ed8; }
+html.light .md-rvsum strong { color: #8a6d00; }
+html.light :is(.ac-title, .pf-h2, .ac-seat-title) { color: #0b1a45; text-shadow: none; }
+html.light .pf-box .pf-h2 { color: #fff; }
+html.light :is(.ac-head .ac-mono, .ac-seat-title) { color: #1d4ed8; }
+
+/* see-through boxes look washed out on white, so give them their own dark fill */
+html.light :is(.md-empty, .md-review, .md-tabs button, .md-details p, .pf-tab:not(.on), .ac-tab) { background: #0f1f5c; color: #eef2ff; }
+html.light .md-details b { color: #a9b8ee; }
+html.light .md-details span { color: #eef2ff; }
+html.light .mg button.bg-white\/5 { background-color: #0f1f5c; color: #eef2ff; }
+html.light .ac-card.is-off { opacity: 0.85; }
+html.light .md-empty span { color: #a9b8ee; }
+html.light .cp-clip-xs.border { background-color: #0f1f5c; }
+html.light .cp-date > [class*="bg-white/"] { background-color: #2a46a0; }
+html.light .cp-date div[class*="bg-black/"] { background-color: #1a2a66; color: #93a4da; }
+html.light .bk-stepbar > button:disabled { opacity: 1; color: #6b7280; }
+html.light .bk-stepbar > button.bk-step-on { background: #1d3fa8 !important; }
+
+/* Standard seats stand out from the teal panel behind them */
+html.light .sk-seat .sk-shape.sk-standard { --b: #6b8ae0; --c: #93abf0; --a: #4d68b8; }
+
+/* Ticket buttons sit on the pale page, so they need solid fills */
+html.light .ac-ticket-actions .ac-btn { background: #0f1f5c; border-color: #0f1f5c; color: #eef2ff; }
+html.light .ac-ticket-actions .ac-btn.ac-btn-main { background: #2563eb; border-color: #2563eb; color: #fff; }
+html.light .ac-ticket-actions .ac-btn.ac-btn-cyan { color: #67e8f9; }
+html.light .bk-timer { background: #0f1f5c; border-color: #0f1f5c; }
+html.light .bk-timer-low { background: #3b1d8f; border-color: #2563eb; }
+/* Loading spinners sit on the page or navy, so use electric blue */
+html.light :not(button) > svg.animate-spin { color: #2563eb; }
+html.light :not(button) > .animate-spin.rounded-full { border-color: #2563eb; border-top-color: transparent; }
+/* Manager movie filters sit on the pale page */
+html.light .mv-tab:not(.mv-tab-on) { background: #0f1f5c; border-color: #0f1f5c; color: #eef2ff; }
+
+/* ================= Blue cyberpunk: navbar, footer, panels and background ================= */
+html.light body {
+  --mix-a: #0b1747; --mix-b: #10307a; --mix-c: #1d4fc4;
+  /* Tailwind reds become electric blue, teals become neon cyan */
+  --color-red-400: #60a5fa; --color-red-500: #38a8ff; --color-red-600: #2563eb; --color-red-700: #1d4ed8; --color-red-800: #3730a3;
+  --color-cyan-200: #cffafe; --color-cyan-300: #67e8f9; --color-cyan-400: #22d3ee;
+  --color-gray-400: #b6c4ee; --color-gray-500: #93a4da; --color-gray-600: #7b8cc4;
+  --color-black: #070d2b; --color-gray-950: #0b1440; --color-gray-900: #101c55;
+}
+html.light body nav.fixed {
+  background: linear-gradient(100deg, #070d2b 0%, #0e2266 55%, #1b3fa6 100%);
+  border-bottom: 1px solid #22d3ee; box-shadow: 0 4px 22px rgba(37,99,235,.35);
+}
+html.light body footer.cpf {
+  background: linear-gradient(120deg, #070d2b 0%, #0d1f5c 55%, #1a3a96 100%);
+}
+/* text that sits on the pale page */
+html.light body .on-white {
+  --color-white: #0b1a45; --color-gray-300: #27376b; --color-gray-400: #47568a; --color-gray-500: #6674a6;
+  --color-cyan-200: #1d4ed8; --color-cyan-300: #1d4ed8; --color-yellow-300: #7a5b00; color: #0b1a45;
+}
+html.light .cs .cs-head .cs-title {
+  background: linear-gradient(90deg, #0b1a45, #1d4ed8 60%, #6d28d9);
+  -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+}
+html.light .cs { --cyan: #22d3ee; --red: #2563eb; --muted: #b6c4ee; }
+/* glows, dots and rules */
+html.light .cs-orb.cs-o1 { background: radial-gradient(circle, rgba(34,211,238,.30), transparent 65%); }
+html.light .cs-orb.cs-o2 { background: radial-gradient(circle, rgba(37,99,235,.28), transparent 65%); }
+html.light .cs-orb.cs-o4 { background: radial-gradient(circle, rgba(124,58,237,.24), transparent 65%); }
+html.light :is(.cs-dot, .cp-blink) { background: #2563eb; }
+html.light .cs-rule { background: linear-gradient(90deg, #22d3ee, #2563eb); box-shadow: 0 0 12px rgba(37,99,235,.6); }
+/* hero */
+html.light .cp-frame { background: linear-gradient(135deg, #22d3ee, #2563eb 55%, #7c3aed); }
+html.light .cp-glow { filter: drop-shadow(0 0 16px rgba(37,99,235,.45)); }
+html.light .cp-clip > .bg-gradient-to-r {
+  background-image: linear-gradient(90deg, rgba(7,13,43,.95) 0%, rgba(20,50,140,.6) 45%, transparent 78%);
+}
+html.light .cp-btn-red { filter: drop-shadow(0 0 9px rgba(37,99,235,.7)); }
+/* cards */
+html.light .cs .cs-card, html.light .cs .cs-combo, html.light .cs .cs-banner {
+  background: linear-gradient(135deg, #22d3ee, #2563eb 55%, #7c3aed);
+}
+html.light .cs .cs-card .cs-frame-in,
+html.light .cs .cs-combo .cs-frame-in,
+html.light .cp-date:not(.cp-date-on) > div > div {
+  background: linear-gradient(135deg, var(--from, var(--mix-a)), var(--to, var(--mix-b)));
+}
+html.light :is(.cs-card, .cs-combo, .cp-date):nth-child(3n+2) { --from: var(--mix-b); --to: var(--mix-c); }
+html.light :is(.cs-card, .cs-combo, .cp-date):nth-child(3n) { --from: #16225f; --to: #4430a8; }
+html.light .cp-date-on > div { background: linear-gradient(135deg, #22d3ee, #7c3aed); }
+html.light .cp-date-on > div > div { background: linear-gradient(135deg, #1d4ed8, #0b1747); }
+html.light .cs .cs-banner-in {
+  background: linear-gradient(115deg, #0b1747 0%, #12358a 52%, #3b2c9e 100%);
+}
+html.light .cs .cs-btn { background: #2563eb; }
+html.light .cs .cs-btn-wrap { filter: drop-shadow(0 0 9px rgba(34,211,238,.7)); }
+html.light .cp-card .cp-clip-sm.bg-gray-950 { background: linear-gradient(160deg, var(--mix-b), var(--mix-a)); }
+/* cool the page background and its moving effects */
+html.light .cb { --cyan: #0ea5e9; --red: #2563eb; background: none; }
+html.light .cb::before {
+  background-image: linear-gradient(rgba(37,99,235,.08) 1px, transparent 1px), linear-gradient(90deg, rgba(14,165,233,.08) 1px, transparent 1px);
+}
+html.light .cb::after { background: repeating-linear-gradient(0deg, rgba(37,99,235,.035) 0 1px, transparent 1px 4px); }
+html.light .cb-o1 { background: radial-gradient(circle, rgba(34,211,238,.30), transparent 65%); }
+html.light .cb-o2 { background: radial-gradient(circle, rgba(37,99,235,.24), transparent 65%); }
+html.light .cb-o4 { background: radial-gradient(circle, rgba(124,58,237,.20), transparent 65%); }
+html.light :is(.cb-b1, .cb-b3) { background: linear-gradient(90deg, transparent, #0ea5e9, transparent); }
+html.light .cb-b2 { background: linear-gradient(90deg, transparent, #4f46e5, transparent); }
+html.light .cb-g1 { background: #4f46e5; }
+html.light .cb-g2 { background: #0ea5e9; }
+html.light .cb-streak.cb-c { background: linear-gradient(to bottom, transparent, #0ea5e9); }
+html.light .cb-streak.cb-r { background: linear-gradient(to bottom, transparent, #4f46e5); }
+html.light .cb-spark.cb-c { background: #0ea5e9; }
+html.light .cb-spark.cb-r { background: #2563eb; }
+html.light .cb-spark.cb-p { background: #7c3aed; }
+html.light .cb-bandscan { background: linear-gradient(to bottom, transparent, rgba(14,165,233,.08) 70%, rgba(14,165,233,.22) 99%, transparent); }

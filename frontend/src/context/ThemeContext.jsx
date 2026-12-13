@@ -7,10 +7,10 @@ export const useTheme = () => useContext(ThemeContext);
 const KEY = "cyberpunk_theme";
 
 export function ThemeProvider({ children }) {
-  // remembered choice, else follow the OS setting
-  // Cinema sites are dark by default; only a saved choice overrides it.
+  // Black is the default every time the site is opened. A switch to white
+  // only lasts for this tab (it survives a refresh).
   const [theme, setTheme] = useState(() => {
-    const saved = localStorage.getItem(KEY);
+    const saved = sessionStorage.getItem(KEY);
     return saved === "light" ? "light" : "dark";
   });
 
@@ -19,7 +19,7 @@ export function ThemeProvider({ children }) {
     root.classList.toggle("light", theme === "light");
     root.classList.toggle("dark", theme === "dark");
     root.style.colorScheme = theme;
-    localStorage.setItem(KEY, theme);
+    sessionStorage.setItem(KEY, theme);
   }, [theme]);
 
   useLayoutEffect(() => (theme === "light" ? startLightTheme() : undefined), [theme]);

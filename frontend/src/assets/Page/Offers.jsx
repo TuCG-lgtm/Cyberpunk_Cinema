@@ -315,7 +315,7 @@ export default function Offers() {
         )}
 
         {/* heading */}
-        <div className="mb-8 text-center">
+        <div className="on-white mb-8 text-center">
           <p className="mb-3 flex items-center justify-center gap-2 font-mono text-[11px] tracking-[0.3em] text-cyan-300">
             <span className="cp-blink h-2 w-2 bg-red-500" />
             {"// "}
@@ -326,7 +326,7 @@ export default function Offers() {
         </div>
 
         {/* filter tabs */}
-        <div className="mb-10 flex flex-wrap items-center justify-center gap-x-8 gap-y-3">
+        <div className="on-white mb-10 flex flex-wrap items-center justify-center gap-x-8 gap-y-3">
           {FILTERS.map(([key, en, km]) => (
             <button key={key} onClick={() => setTab(key)} className={tabClass(tab === key)}>
               {t(en, km)}

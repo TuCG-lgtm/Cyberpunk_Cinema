@@ -228,7 +228,7 @@ function Products() {
         <PromoBanner t={t} />
 
         {/* Header */}
-        <div className="mb-10 text-center">
+        <div className="on-white mb-10 text-center">
           <p className="mb-3 flex items-center justify-center gap-2 font-mono text-[11px] tracking-[0.3em] text-cyan-300">
             <span className="cp-blink h-2 w-2 bg-red-500" />
             {"// "}
@@ -247,7 +247,7 @@ function Products() {
         </div>
 
         {/* Category tabs */}
-        <div className="mb-10 flex flex-wrap items-center justify-center gap-x-8 gap-y-3">
+        <div className="on-white mb-10 flex flex-wrap items-center justify-center gap-x-8 gap-y-3">
           {["ALL", ...cats].map((c) => (
             <button key={c} onClick={() => setTab(c)} className={tabClass(tab === c)}>
               {c === "ALL" ? t("All", "ទាំងអស់") : catLabel(c)}
@@ -266,7 +266,7 @@ function Products() {
         ) : (
           visible.map((c) => (
             <section key={c} className="mb-14">
-              <h2 className="mb-6 flex items-center gap-3 text-xl font-extrabold sm:text-2xl">
+              <h2 className="on-white mb-6 flex items-center gap-3 text-xl font-extrabold sm:text-2xl">
                 <span className="h-5 w-1 bg-red-600 shadow-[0_0_10px_rgba(255,0,60,0.9)]" />
                 {catLabel(c)}
                 <span className="font-mono text-xs font-normal tracking-widest text-cyan-300/70">
