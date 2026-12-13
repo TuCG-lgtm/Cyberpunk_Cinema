@@ -424,6 +424,7 @@ const css = `
 .cs-grid { display: grid; gap: 20px; }
 .cs-grid-3 { grid-template-columns: repeat(3, 1fr); }
 .cs-grid-4 { grid-template-columns: repeat(4, 1fr); }
+.cs-head .cs-link { white-space: nowrap; }
 .cs-card-in { padding: 22px; }
 .cs-loc-img { height: 190px; display: grid; place-items: center; overflow: hidden; background: linear-gradient(120deg, #1d1040, #0b3a4a); color: #67e8f9; font-weight: 800; letter-spacing: .2em; }
 .cs-loc-img img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .5s ease; }

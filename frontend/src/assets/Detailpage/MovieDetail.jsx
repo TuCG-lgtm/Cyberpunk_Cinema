@@ -517,7 +517,7 @@ function MovieDetail() {
               <p><b>{t("Language", "ភាសា")}</b><span>{m.language}</span></p>
             )}
             {m.releaseDate && (
-              <p><b>{t("Release Date", "ថ្ងៃចេញ")}</b><span>{String(m.releaseDate).slice(0, 10)}</span></p>
+              <p><b>{t("Release Date", "ថ្ងៃចេញ")}</b><span>{String(m.releaseDate).replace(/^(\d{4}-\d{2}-\d{2})T.*$/, "$1")}</span></p>
             )}
             {m.production && (
               <p><b>{t("Production", "ផលិតកម្ម")}</b><span>{m.production}</span></p>

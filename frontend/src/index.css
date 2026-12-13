@@ -549,3 +549,11 @@ html.light .cb-bandscan { background: linear-gradient(to bottom, transparent, rg
 @keyframes home-popup-zoom { from { transform: scale(0.92); } }
 @media (prefers-reduced-motion: reduce) { .home-popup, .home-popup-box { animation: none; } }
 @media print { .home-popup { display: none; } }
+
+/* phones: the hero text sits over the whole width, so darken from the bottom up instead of from the left */
+@media (max-width: 767px) {
+  .home-page .cp-clip > .bg-gradient-to-r,
+  html.light .home-page .cp-clip > .bg-gradient-to-r {
+    background-image: linear-gradient(0deg, rgba(4,8,28,.97) 0%, rgba(4,8,28,.88) 42%, rgba(4,8,28,.35) 68%, transparent 85%);
+  }
+}

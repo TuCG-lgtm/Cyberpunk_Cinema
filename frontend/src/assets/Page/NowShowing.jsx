@@ -83,7 +83,7 @@ export default function NowShowing() {
   const list = tab === "now" ? movies : soon;
 
   const tabClass = (active) =>
-    `cp-glitch-hover relative pb-2 text-2xl font-extrabold transition sm:text-4xl ${
+    `cp-glitch-hover relative whitespace-nowrap pb-2 text-xl font-extrabold transition sm:text-4xl ${
       active ? "text-white" : "text-gray-500 hover:text-cyan-300"
     }`;
 

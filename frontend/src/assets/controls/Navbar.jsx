@@ -79,6 +79,16 @@ function Navbar() {
     closeMenu();
   };
 
+  // keep the page still behind the open menu
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = overflow;
+    };
+  }, [isOpen]);
+
   // Search the movies as the person types (waits 250 ms after the last key)
   useEffect(() => {
     const q = query.trim();
@@ -139,6 +149,7 @@ function Navbar() {
     "flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/10 hover:border-white/20";
 
   return (
+    <>
     <nav className="fixed top-0 w-full z-50 bg-black/60 backdrop-blur-md shadow-[0_2px_20px_rgba(0,0,0,0.4)]">
       {/* ===== Row 1: search | logo | actions ===== */}
       <div className="max-w-[1340px] mx-auto px-4 sm:px-6">
@@ -296,12 +307,18 @@ function Navbar() {
           </div>
         </div>
       </div>
+    </nav>
+
+    {/* The menu and its backdrop stay outside <nav>: the bar's blur would trap them at its own height */}
+    {isOpen && (
+      <div onClick={closeMenu} className="fixed inset-0 z-[55] bg-black/60 backdrop-blur-sm md:hidden"></div>
+    )}
 
       {/* ===== Mobile slide menu ===== */}
       <div
-        className={`fixed top-0 right-0 h-full w-72 bg-black/95 backdrop-blur-md border-l border-white/10 shadow-lg transform transition-transform duration-300 ease-in-out ${
-          isOpen ? "translate-x-0" : "translate-x-full"
-        } md:hidden z-50`}
+        className={`fixed top-0 right-0 flex h-dvh w-72 max-w-[85vw] flex-col bg-black/95 backdrop-blur-md border-l border-white/10 shadow-lg transform transition-all duration-300 ease-in-out ${
+          isOpen ? "visible translate-x-0" : "invisible translate-x-full"
+        } md:hidden z-[60]`}
       >
         <div className="flex justify-between items-center p-4 border-b border-white/10">
           <span className="font-['Mulish'] text-xl font-extrabold text-white">
@@ -312,7 +329,7 @@ function Navbar() {
           </button>
         </div>
 
-        <div className="flex flex-col gap-4 p-5 overflow-y-auto max-h-[calc(100%-73px)]">
+        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain p-5">
           <div>
             <div className="flex items-center rounded-full border border-white/10 bg-white/5 pl-4 pr-3 py-2">
               <input
@@ -391,11 +408,7 @@ function Navbar() {
           )}
         </div>
       </div>
-
-      {isOpen && (
-        <div onClick={closeMenu} className="fixed inset-0 bg-black/50 backdrop-blur-sm md:hidden"></div>
-      )}
-    </nav>
+    </>
   );
 }
 
