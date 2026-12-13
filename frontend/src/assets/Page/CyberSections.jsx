@@ -5,28 +5,8 @@
 import { useState, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { useLanguage } from "../../context/LanguageContext";
-import { HomeCombosAPI } from "../../api/client";
-
-const LOCATIONS = [
-  {
-    name: ["CyberpunkCinema – Branch A", "CyberpunkCinema – សាខា A"],
-    address: "Sample Street 1, Daun Penh, Phnom Penh",
-    hours: "09:00 – 23:00",
-    map: "https://www.google.com/maps/search/?api=1&query=Daun+Penh+Phnom+Penh",
-  },
-  {
-    name: ["CyberpunkCinema – Branch B", "CyberpunkCinema – សាខា B"],
-    address: "Sample Street 2, Toul Kork, Phnom Penh",
-    hours: "09:00 – 23:00",
-    map: "https://www.google.com/maps/search/?api=1&query=Toul+Kork+Phnom+Penh",
-  },
-  {
-    name: ["CyberpunkCinema – Branch C", "CyberpunkCinema – សាខា C"],
-    address: "Sample Street 3, Siem Reap City, Siem Reap",
-    hours: "09:30 – 23:30",
-    map: "https://www.google.com/maps/search/?api=1&query=Siem+Reap+City+Siem+Reap",
-  },
-];
+import { HomeCombosAPI, HomeLocationsAPI } from "../../api/client";
+import { DEFAULT_HOME_LOCATIONS } from "./homeLocationDefaults";
 
 // Combo photos live in  frontend/public/combos/  (solo-combo.jpg, couple-combo.jpg, family-combo.jpg).
 // If a photo is missing, the card falls back to the colored gradient with the combo name.
@@ -74,6 +54,20 @@ function Heading({ tag, title, sub, link }) {
   );
 }
 
+// The photo on a location card; a plain neon panel if there is none or it will not load.
+function LocationPhoto({ src, alt }) {
+  const [failed, setFailed] = useState("");
+  return (
+    <div className="cs-loc-img">
+      {src && failed !== src ? (
+        <img src={src} alt={alt} loading="lazy" onError={() => setFailed(src)} />
+      ) : (
+        <span aria-hidden="true">//</span>
+      )}
+    </div>
+  );
+}
+
 // Shows the combo photo, or the name on a gradient if the photo is missing.
 function ComboImage({ src, alt }) {
   const [failed, setFailed] = useState(false);
@@ -84,6 +78,16 @@ function ComboImage({ src, alt }) {
 export default function CyberSections() {
   const { t } = useLanguage();
   const pick = (pair) => t(pair[0], pair[1]);
+
+  // Location cards: saved from Manager > Home Locations (built-in ones until then)
+  const [locations, setLocations] = useState(null);
+  useEffect(() => {
+    HomeLocationsAPI.get()
+      .then((r) => setLocations(r.cards || DEFAULT_HOME_LOCATIONS))
+      .catch(() => setLocations(DEFAULT_HOME_LOCATIONS));
+  }, []);
+  const places = locations || DEFAULT_HOME_LOCATIONS;
+  const anyPhoto = places.some((l) => l.photo);
 
   // Snacks & Combos section: settings saved from Manager > Home Combos
   const [hc, setHc] = useState(null);
@@ -169,15 +173,20 @@ export default function CyberSections() {
           link={{ href: "#locations", label: t("All locations", "ទីតាំងទាំងអស់") }}
         />
         <div className="cs-grid cs-grid-3">
-          {LOCATIONS.map((l) => (
-            <article className="cs-frame cs-card" key={l.name[0]}>
-              <div className="cs-frame-in cs-card-in">
-                <h3>{pick(l.name)}</h3>
-                <p className="cs-meta">{l.address}</p>
-                <p className="cs-meta cs-hours">{l.hours}</p>
-                <a className="cs-link" href={l.map} target="_blank" rel="noreferrer">
-                  {t("Open in Google Maps", "បើកក្នុង Google Maps")}
-                </a>
+          {places.map((l, i) => (
+            <article className="cs-frame cs-card" key={i}>
+              <div className="cs-frame-in">
+                {anyPhoto && <LocationPhoto src={l.photo} alt={t(l.nameEn, l.nameKm || l.nameEn)} />}
+                <div className="cs-card-in">
+                  <h3>{t(l.nameEn, l.nameKm || l.nameEn)}</h3>
+                  <p className="cs-meta">{l.address}</p>
+                  <p className="cs-meta cs-hours">{l.hours}</p>
+                  {l.map && (
+                    <a className="cs-link" href={l.map} target="_blank" rel="noreferrer">
+                      {t("Open in Google Maps", "បើកក្នុង Google Maps")}
+                    </a>
+                  )}
+                </div>
               </div>
             </article>
           ))}
@@ -416,6 +425,9 @@ const css = `
 .cs-grid-3 { grid-template-columns: repeat(3, 1fr); }
 .cs-grid-4 { grid-template-columns: repeat(4, 1fr); }
 .cs-card-in { padding: 22px; }
+.cs-loc-img { height: 190px; display: grid; place-items: center; overflow: hidden; background: linear-gradient(120deg, #1d1040, #0b3a4a); color: #67e8f9; font-weight: 800; letter-spacing: .2em; }
+.cs-loc-img img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform .5s ease; }
+.cs-card:hover .cs-loc-img img { transform: scale(1.06); }
 .cs-card h3 { font-size: 1.05rem; font-weight: 700; margin-bottom: 8px; }
 .cs-meta { color: var(--muted); font-size: .88rem; line-height: 1.65; max-width: 60ch; }
 .cs-hours { color: var(--yellow); margin: 4px 0 16px !important; }

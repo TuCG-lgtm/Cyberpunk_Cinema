@@ -95,6 +95,16 @@ export const BannerAPI = {
   revert: () => api(`/banner/revert`, { method: "POST" }),
 };
 
+export const HomeLocationsAPI = {
+  get: () => api(`/home-locations`),
+  save: (cards) => api(`/home-locations`, { method: "PUT", body: { cards } }),
+};
+
+export const PopupAPI = {
+  get: () => api(`/popup`),
+  save: (popup) => api(`/popup`, { method: "PUT", body: popup }),
+};
+
 export const ShowtimesAPI = {
   seats: (id) => api(`/showtimes/${id}/seats`),
   halls: () => api(`/showtimes/meta/halls`),

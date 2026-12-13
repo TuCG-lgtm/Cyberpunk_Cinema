@@ -22,6 +22,7 @@ import {
   Tag,
   MessageSquare,
   MapPin,
+  Megaphone,
 } from "lucide-react";
 import { useLanguage } from "../../context/LanguageContext";
 import { useAuth } from "../../context/AuthContext";
@@ -29,6 +30,8 @@ import { ManagerAPI, MoviesAPI, ShowtimesAPI, ConcessionsAPI, MessagesAPI } from
 import ManagerFrame, { Stat, RevenuePanels, SalesOverTime, HallsAndSeats } from "./ManagerTheme";
 import MoviesManager from "./MoviesManager";
 import BannerManager from "./BannerManager";
+import PopupManager from "./PopupManager";
+import HomeLocationsManager from "./HomeLocationsManager";
 import ShowtimeScheduler from "./ShowtimeScheduler";
 import FoodManager from "./FoodManager";
 import HomeCombosManager from "./HomeCombosManager";
@@ -40,9 +43,11 @@ const TABS = [
   { key: "dashboard", icon: LayoutDashboard, en: "Dashboard", km: "ផ្ទាំងគ្រប់គ្រង" },
   { key: "movies", icon: Clapperboard, en: "Movies", km: "ភាពយន្ត" },
   { key: "banner", icon: Images, en: "Banner", km: "ផ្ទាំងបង្ហាញ" },
+  { key: "popup", icon: Megaphone, en: "Popup", km: "ផ្ទាំងលោត" },
   { key: "showtimes", icon: CalendarClock, en: "Showtimes", km: "ម៉ោងបញ្ចាំង" },
   { key: "food", icon: Popcorn, en: "Food", km: "អាហារ" },
   { key: "combos", icon: Package, en: "Home Combos", km: "កុំបូទំព័រដើម" },
+  { key: "homelocations", icon: MapPin, en: "Home Locations", km: "ទីតាំងទំព័រដើម" },
   { key: "offers", icon: Tag, en: "Offers", km: "ប្រូម៉ូសិន" },
   { key: "locations", icon: MapPin, en: "Locations", km: "ទីតាំង" },
   { key: "messages", icon: MessageSquare, en: "Messages", km: "សារ" },
@@ -102,9 +107,11 @@ export default function Manager() {
       {tab === "dashboard" && <Dashboard t={t} />}
       {tab === "movies" && <MoviesManager t={t} />}
       {tab === "banner" && <BannerManager t={t} />}
+      {tab === "popup" && <PopupManager t={t} />}
       {tab === "showtimes" && <Showtimes t={t} />}
       {tab === "food" && <FoodManager t={t} />}
       {tab === "combos" && <HomeCombosManager t={t} />}
+      {tab === "homelocations" && <HomeLocationsManager t={t} />}
       {tab === "offers" && <OffersManager t={t} />}
       {tab === "locations" && <LocationsManager t={t} />}
       {tab === "messages" && <MessagesManager t={t} />}

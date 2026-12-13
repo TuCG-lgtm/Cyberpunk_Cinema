@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { CalendarDays, ChevronLeft, ChevronRight, Copy, Loader2, Plus, Trash2 } from "lucide-react";
 import { MoviesAPI, ShowtimesAPI } from "../../api/client";
 import { Field, Spin } from "./ManagerTheme";
+import MoviePicker from "./MoviePicker";
 
 const SCREEN_TYPES = ["2D", "3D", "IMAX", "4DX", "VIP"];
 const PRESET_TIMES = ["10:00", "13:00", "16:00", "19:00", "21:30"];
@@ -632,19 +633,16 @@ export default function ShowtimeScheduler({ t, onDone }) {
                   </div>
 
                   <div className="grid gap-2 sm:grid-cols-3">
-                    <label className="text-xs text-gray-400">
+                    <div className="text-xs text-gray-400">
                       {t("Movie (Now Showing)", "ភាពយន្ត (កំពុងចាក់)")}
-                      <select
+                      <MoviePicker
+                        movies={movies}
                         value={row.movieId}
-                        onChange={(event) => updateRow(row.id, { movieId: event.target.value, movieTitle: "" })}
-                        className="mt-1 w-full bg-gray-800 p-2 text-sm"
-                      >
-                        {!movies.some((item) => Number(item.id) === Number(row.movieId)) && row.movieId && (
-                          <option value={row.movieId}>{row.movieTitle || rowTitle}</option>
-                        )}
-                        {movies.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
-                      </select>
-                    </label>
+                        fallbackTitle={rowTitle}
+                        onPick={(item) => updateRow(row.id, { movieId: item.id, movieTitle: "" })}
+                        t={t}
+                      />
+                    </div>
                     <label className="text-xs text-gray-400">
                       {t("Hall", "សាល")}
                       <select

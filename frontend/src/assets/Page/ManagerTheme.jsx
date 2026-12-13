@@ -10,7 +10,7 @@ import CyberBackground from "./CyberBackground";
 
 const SIDEBAR_GROUPS = [
   { key: "OVERVIEW", en: "OVERVIEW", km: "ទិដ្ឋភាពទូទៅ", keys: ["dashboard", "reports"] },
-  { key: "CONTENT", en: "CONTENT", km: "មាតិកា", keys: ["movies", "banner", "showtimes", "locations"] },
+  { key: "CONTENT", en: "CONTENT", km: "មាតិកា", keys: ["movies", "banner", "popup", "showtimes", "locations", "homelocations"] },
   { key: "FOOD_OFFERS", en: "FOOD & OFFERS", km: "អាហារ និងការផ្តល់ជូន", keys: ["food", "combos", "offers"] },
   { key: "SALES", en: "SALES", km: "ការលក់", keys: ["bookings"] },
   { key: "SUPPORT", en: "SUPPORT", km: "ជំនួយ", keys: ["messages"] },
@@ -198,11 +198,12 @@ export const Spin = () => (
   </div>
 );
 
-export const Field = ({ label, value, onChange, type = "text" }) => (
+export const Field = ({ label, value, onChange, type = "text", placeholder }) => (
   <div>
     <label className="text-xs text-gray-400">{label}</label>
     <input
       type={type}
+      placeholder={placeholder}
       value={value}
       onChange={onChange}
       className="w-full bg-gray-800 rounded-lg p-2 text-sm mt-1 focus:outline-none focus:ring-1 focus:ring-red-500"

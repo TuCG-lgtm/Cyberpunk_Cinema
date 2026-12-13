@@ -12,6 +12,8 @@ const { ensureLocationsTable } = require('./db/locations-table');
 
 const app = express();
 app.use(cors());
+// this one route takes photos as text, so it needs a bigger limit (must come before the general parser)
+app.use('/api/home-locations', express.json({ limit: '4mb' }));
 app.use(express.json());
 
 // API routes
@@ -25,6 +27,8 @@ app.use('/api/acleda', require('./routes/acleda'));
 app.use('/api/bakong', require('./routes/bakong-route'));
 app.use('/api/manager', require('./routes/manager'));
 app.use('/api/banner', require('./routes/banner'));
+app.use('/api/popup', require('./routes/popup'));
+app.use('/api/home-locations', require('./routes/home-locations'));
 app.use('/api/uploads', require('./routes/uploads'));
 app.use('/api/home-combos', require('./routes/home-combos'));
 app.use('/api/offers', require('./routes/offers'));

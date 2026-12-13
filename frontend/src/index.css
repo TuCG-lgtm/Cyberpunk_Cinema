@@ -540,3 +540,12 @@ html.light .cb-spark.cb-c { background: #0ea5e9; }
 html.light .cb-spark.cb-r { background: #2563eb; }
 html.light .cb-spark.cb-p { background: #7c3aed; }
 html.light .cb-bandscan { background: linear-gradient(to bottom, transparent, rgba(14,165,233,.08) 70%, rgba(14,165,233,.22) 99%, transparent); }
+
+/* homepage announcement popup */
+.home-popup { z-index: 9999; background: rgba(0, 0, 0, 0.75); backdrop-filter: blur(8px); animation: home-popup-in 0.35s ease-out; }
+.home-popup-box { border: 5px solid #fff; border-radius: 20px; background: #000; box-shadow: 0 0 40px rgba(0, 240, 255, 0.35); animation: home-popup-zoom 0.35s ease-out; }
+.home-popup-close { position: absolute; top: 12px; right: 12px; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 9999px; background: #fff; color: #000; cursor: pointer; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5); }
+@keyframes home-popup-in { from { opacity: 0; } }
+@keyframes home-popup-zoom { from { transform: scale(0.92); } }
+@media (prefers-reduced-motion: reduce) { .home-popup, .home-popup-box { animation: none; } }
+@media print { .home-popup { display: none; } }

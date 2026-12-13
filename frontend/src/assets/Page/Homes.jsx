@@ -6,6 +6,7 @@ import { useLanguage } from "../../context/LanguageContext";
 import { MoviesAPI, BannerAPI } from "../../api/client";
 import NowShowing from "./NowShowing";
 import useReveal from "./useReveal";
+import HomePopup from "../controls/HomePopup";
 
 // The loading screen is only for opening the website: not when coming back to Home
 // from another page, not on a refresh, and not if you first opened some other page.
@@ -633,6 +634,9 @@ return (
 
       {/* ===== NOW SHOWING / COMING SOON (date strip) ===== */}
       <NowShowing />
+
+      {/* ===== ANNOUNCEMENT POPUP (edited by the manager) ===== */}
+      <HomePopup />
 
       {/* ===== CUSTOM STYLES ===== */}
       <style>{`
