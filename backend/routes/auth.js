@@ -270,6 +270,84 @@ router.post('/firebase', async (req, res) => {
   res.json({ token: sign(user), user: publicUser(user) });
 });
 
+// ---- Google sign-in (through Firebase). Customers only. ----
+// Accounts that use Google get this marker instead of a password hash, so no password works.
+const GOOGLE_HASH = 'google:';
+const isGoogleUser = (u) => String(u.password_hash || '').startsWith(GOOGLE_HASH);
+const googleHash = () => GOOGLE_HASH + crypto.randomBytes(16).toString('hex');
+
+async function freeUsername(db, email) {
+  let base = email.split('@')[0].replace(/[^a-z0-9._]/g, '').slice(0, 24);
+  if (base.length < 3) base = `user${base}`;
+  let name = base;
+  while (await db.prepare('SELECT 1 FROM users WHERE username = ?').get(name))
+    name = `${base}${crypto.randomInt(100, 10000)}`;
+  return name;
+}
+
+// POST /api/auth/google  { idToken }
+router.post('/google', async (req, res) => {
+  const key = process.env.FIREBASE_API_KEY;
+  if (!key) return res.status(501).json({ error: 'Firebase is not configured on the server' });
+  const { idToken } = req.body || {};
+  if (!idToken) return res.status(400).json({ error: 'Missing token' });
+
+  const r = await fetch(
+    `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(key)}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ idToken }),
+    }
+  ).catch(() => null);
+  const j = r && (await r.json().catch(() => ({})));
+  const account = j && j.users && j.users[0];
+  // Google has now confirmed the token is genuine, so its contents can be read.
+  let claims = {};
+  try {
+    claims = JSON.parse(Buffer.from(String(idToken).split('.')[1], 'base64url').toString());
+  } catch { /* not a token */ }
+  if (
+    !r || !r.ok || !account || !account.email || !account.emailVerified ||
+    !claims.firebase || claims.firebase.sign_in_provider !== 'google.com'
+  )
+    return res.status(401).json({ error: 'Could not verify your Google account' });
+
+  const email = account.email.toLowerCase();
+  const db = getDb();
+  let user = await db.prepare('SELECT * FROM users WHERE LOWER(email) = ?').get(email);
+  if (user) {
+    if (user.role !== 'CUSTOMER')
+      return res.status(403).json({ error: 'Staff accounts log in with their password' });
+    if (!isGoogleUser(user)) {
+      // Sign-up never checked who owns the email. A phone number on the account
+      // could be someone else's way back in, so don't hand this account over.
+      if (user.phone)
+        return res.status(409).json({
+          error: 'This email is on an account with a phone number. Please log in with your phone.',
+        });
+      // Google proves ownership, so the old password (which anyone could have set) goes.
+      await db.prepare('UPDATE users SET password_hash = ? WHERE user_id = ?').run(googleHash(), user.user_id);
+      user = await db.prepare('SELECT * FROM users WHERE user_id = ?').get(user.user_id);
+    }
+  } else {
+    const info = await db
+      .prepare(
+        'INSERT INTO users (username,email,password_hash,role,full_name,phone) VALUES (?,?,?,?,?,?)'
+      )
+      .run(
+        await freeUsername(db, email),
+        email,
+        googleHash(),
+        'CUSTOMER',
+        String(account.displayName || '').slice(0, 80) || null,
+        null
+      );
+    user = await db.prepare('SELECT * FROM users WHERE user_id = ?').get(info.lastInsertRowid);
+  }
+  res.json({ token: sign(user), user: publicUser(user) });
+});
+
 // GET /api/auth/me
 router.get('/me', auth, async (req, res) => {
   const db = getDb();
@@ -326,6 +404,8 @@ router.post('/password', auth, async (req, res) => {
   const { current, next } = req.body || {};
   const db = getDb();
   const me = await db.prepare('SELECT * FROM users WHERE user_id = ?').get(req.user.id);
+  if (me && isGoogleUser(me))
+    return res.status(400).json({ error: 'This account signs in with Google, not a password' });
   if (!me || PLACEHOLDER_EMAIL.test(me.email))
     return res.status(400).json({ error: 'This account signs in with a phone code, not a password' });
   if (!next || String(next).length < 6)
@@ -431,7 +511,7 @@ function publicUser(u) {
     fullName: u.full_name,
     phone: u.phone,
     createdAt: u.created_at,
-    hasPassword: !PLACEHOLDER_EMAIL.test(u.email || ''),
+    hasPassword: !PLACEHOLDER_EMAIL.test(u.email || '') && !isGoogleUser(u),
     avatarUrl: avatarUrlFor(u.user_id),
   };
 }

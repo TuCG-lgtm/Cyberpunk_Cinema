@@ -19,6 +19,32 @@ function getAuthInstance() {
   return authPromise;
 }
 
+// Loads Firebase ahead of the click, so the browser doesn't block the pop-up.
+export function prepareGoogle() {
+  if (FIREBASE_ON) getAuthInstance().catch(() => {});
+}
+
+// Opens Google's pop-up. Returns a Firebase ID token, or null if the user closed it.
+export async function signInWithGoogle() {
+  const { GoogleAuthProvider, signInWithPopup } = await import("firebase/auth");
+  const auth = await getAuthInstance();
+  const provider = new GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: "select_account" });
+  try {
+    const result = await signInWithPopup(auth, provider);
+    return await result.user.getIdToken();
+  } catch (e) {
+    if (e.code === "auth/popup-closed-by-user" || e.code === "auth/cancelled-popup-request") return null;
+    console.error("[Google sign-in]", e.code, e.message);
+    const messages = {
+      "auth/popup-blocked": "Your browser blocked the Google window. Allow pop-ups and try again.",
+      "auth/unauthorized-domain": "This web address isn't allowed for Google sign-in yet.",
+      "auth/operation-not-allowed": "Google sign-in is switched off in Firebase.",
+    };
+    throw new Error(messages[e.code] || `Google sign-in failed (${e.code || e.message})`);
+  }
+}
+
 // "012 345 678" / "+85512345678" -> "+85512345678"
 export function toE164(input) {
   let d = String(input || "").replace(/\D/g, "");

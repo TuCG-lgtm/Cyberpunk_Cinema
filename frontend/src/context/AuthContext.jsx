@@ -39,6 +39,13 @@ export function AuthProvider({ children }) {
     return user;
   };
 
+  const loginGoogle = async (idToken) => {
+    const { token, user } = await AuthAPI.googleVerify({ idToken });
+    Auth.save(token, user);
+    setUser(user);
+    return user;
+  };
+
   const register = async (payload) => {
     const { token, user } = await AuthAPI.register(payload);
     Auth.save(token, user);
@@ -76,7 +83,7 @@ export function AuthProvider({ children }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, login, register, verifyOtp, verifyFirebase, updateProfile, refreshUser, saveUser, logout, isManager: user?.role === "MANAGER" }}
+      value={{ user, login, register, verifyOtp, verifyFirebase, loginGoogle, updateProfile, refreshUser, saveUser, logout, isManager: user?.role === "MANAGER" }}
     >
       {children}
     </AuthContext.Provider>

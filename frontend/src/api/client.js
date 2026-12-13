@@ -202,6 +202,7 @@ export const AuthAPI = {
   otpVerify: (payload) => api(`/auth/otp/verify`, { method: "POST", body: payload }),
   phoneCheck: (payload) => api(`/auth/phone/check`, { method: "POST", body: payload }),
   firebaseVerify: (payload) => api(`/auth/firebase`, { method: "POST", body: payload }),
+  googleVerify: (payload) => api(`/auth/google`, { method: "POST", body: payload }),
   me: () => api(`/auth/me`),
   updateMe: (payload) => api(`/auth/me`, { method: "PUT", body: payload }),
   deleteMe: () => api(`/auth/me`, { method: "DELETE", body: { confirm: "DELETE" } }),
