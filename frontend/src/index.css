@@ -191,6 +191,15 @@ body {
     overflow: visible !important;
   }
 
+  /* no page padding or backdrop above the letterhead */
+  .mg { padding: 0 !important; min-height: 0 !important; background: #fff !important; }
+  .mg > [aria-hidden] { display: none !important; }
+
+  /* long tables may run over the page; rows and headings stay together */
+  .print-area .rounded-2xl:has(table) { break-inside: auto !important; page-break-inside: auto !important; }
+  .print-area tr, .print-area h3 { break-inside: avoid; }
+  .print-area h2, .print-area h3 { break-after: avoid; }
+
   /* the print-only letterhead */
   .print-header { display: block !important; }
 
@@ -556,4 +565,10 @@ html.light .cb-bandscan { background: linear-gradient(to bottom, transparent, rg
   html.light .home-page .cp-clip > .bg-gradient-to-r {
     background-image: linear-gradient(0deg, rgba(4,8,28,.97) 0%, rgba(4,8,28,.88) 42%, rgba(4,8,28,.35) 68%, transparent 85%);
   }
+}
+
+/* report bars stay visible on paper */
+@media print {
+  .print-area .rp-track { background: #e5e5e5 !important; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .print-area .rp-bar { background: #444 !important; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
 }

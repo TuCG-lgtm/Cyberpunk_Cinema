@@ -4,7 +4,7 @@ import "@fortawesome/fontawesome-free/css/all.min.css";
 import { useLanguage } from "../../context/LanguageContext";
 import { useAuth } from "../../context/AuthContext";
 import { AuthAPI } from "../../api/client";
-import CyberCity from "./CyberCity";
+import CyberBackground from "./CyberBackground";
 import {
   FIREBASE_ON,
   sendFirebaseCode,
@@ -190,8 +190,8 @@ function Login() {
     : t("Verify & Log In", "បញ្ជាក់ & ចូល");
 
   return (
-    <div className="relative min-h-[100dvh] flex items-center justify-center overflow-hidden bg-[#07050f] px-3 py-8 sm:px-6 text-white">
-      <CyberCity />
+    <div className="relative isolate min-h-screen flex items-center justify-center overflow-hidden bg-black px-3 pt-24 pb-16 sm:px-6 md:pt-40 text-white">
+      <CyberBackground />
       <div id="recaptcha-container" />
 
       {/* card: gradient neon border + cut corners */}

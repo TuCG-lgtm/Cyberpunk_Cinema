@@ -167,8 +167,8 @@ router.get('/reports', async (req, res) => {
     .prepare(
       `SELECT c.item_id, c.name, c.name_km, c.category, c.item_size,
               c.price, c.available,
-              COALESCE(SUM(bc.quantity),0) AS units_sold,
-              COALESCE(SUM(bc.quantity * bc.unit_price),0) AS revenue
+              COALESCE(SUM(CASE WHEN b.booking_id IS NULL THEN 0 ELSE bc.quantity END),0) AS units_sold,
+              COALESCE(SUM(CASE WHEN b.booking_id IS NULL THEN 0 ELSE bc.quantity * bc.unit_price END),0) AS revenue
        FROM concessions c
        LEFT JOIN booking_concessions bc ON bc.item_id = c.item_id
        LEFT JOIN bookings b ON b.booking_id = bc.booking_id AND b.status='CONFIRMED'
