@@ -448,7 +448,6 @@ function Preview({ t, slide, device }) {
   return (
     <div className="bn-pv-wrap">
       <div className={`bn-pv bn-pv-${device}`}>
-        {img && device === "mobile" && <img className="bn-pv-blur" src={img} alt="" />}
         {img ? <img className="bn-pv-img" src={img} alt="" /> : <div className="bn-pv-noimg">{t("No image for this slide", "គ្មានរូបសម្រាប់ស្លាយនេះ")}</div>}
         <div className="bn-pv-shade" />
         <div className="bn-pv-text">
@@ -756,13 +755,10 @@ const css = `
 /* preview */
 .bn-pv-wrap { display:flex; justify-content:center; }
 .bn-pv { position:relative; overflow:hidden; background:#05030a; border:1px solid var(--cyan); box-shadow:0 0 24px rgba(0,240,255,.14); width:100%; aspect-ratio:16/7; }
-.bn-pv-mobile { width:300px; max-width:100%; aspect-ratio:358/480; }
+.bn-pv-mobile { width:300px; max-width:100%; aspect-ratio:9/14; }
 .bn-pv-img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
-.bn-pv-mobile .bn-pv-img { object-fit:contain; object-position:top; }
-.bn-pv-blur { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; filter:blur(24px); transform:scale(1.25); opacity:.5; }
 .bn-pv-noimg { position:absolute; inset:0; display:grid; place-items:center; color:#8f8ab8; font-size:.8rem; background:linear-gradient(120deg,#1d1040,#0b3a4a); }
 .bn-pv-shade { position:absolute; inset:0; background:linear-gradient(to right,rgba(0,0,0,.9),rgba(0,0,0,.4),transparent), linear-gradient(to top,rgba(0,0,0,.8),transparent 60%); }
-.bn-pv-mobile .bn-pv-shade { background:linear-gradient(to top,rgba(0,0,0,.8),transparent 60%); }
 .bn-pv-text { position:absolute; left:0; bottom:0; padding:5% 6%; max-width:70%; }
 .bn-pv-mobile .bn-pv-text { max-width:100%; padding:7%; }
 .bn-pv-tag { font-family:ui-monospace,Menlo,monospace; font-size:.62rem; letter-spacing:.25em; color:#67e8f9; margin-bottom:6px; }
