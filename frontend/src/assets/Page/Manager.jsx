@@ -38,6 +38,7 @@ import OffersManager from "./OffersManager";
 import LocationsManager from "./LocationsManager";
 import MessagesManager from "./MessagesManager";
 import ReportsPage from "./ReportsPage";
+import BookingsPage from "./BookingsPage";
 
 const TABS = [
   { key: "dashboard", icon: LayoutDashboard, en: "Dashboard", km: "ផ្ទាំងគ្រប់គ្រង" },
@@ -115,7 +116,7 @@ export default function Manager() {
       {tab === "offers" && <OffersManager t={t} />}
       {tab === "locations" && <LocationsManager t={t} />}
       {tab === "messages" && <MessagesManager t={t} />}
-      {tab === "bookings" && <Bookings t={t} />}
+      {tab === "bookings" && <BookingsPage t={t} />}
       {tab === "reports" && <ReportsPage t={t} />}
     </ManagerFrame>
   );
@@ -1037,126 +1038,6 @@ function FoodForm({ t, item, onClose, onSaved }) {
     </div>
   );
 }
-
-/* ---------- Bookings ---------- */
-function Bookings({ t }) {
-  const [rows, setRows] = useState(null);
-  const [q, setQ] = useState("");
-  const [status, setStatus] = useState("ALL");
-
-  useEffect(() => {
-    ManagerAPI.bookings().then(setRows);
-  }, []);
-  if (!rows) return <Spin />;
-
-  const filtered = rows.filter((b) => {
-    if (status !== "ALL" && b.status !== status) return false;
-    if (!q) return true;
-    const hay = `${b.booking_ref} ${b.username} ${b.title}`.toLowerCase();
-    return hay.includes(q.toLowerCase());
-  });
-
-  const confirmed = rows.filter((b) => b.status === "CONFIRMED");
-  const revenue = confirmed.reduce((a, b) => a + Number(b.total_price || 0), 0);
-  const seats = confirmed.reduce((a, b) => a + Number(b.seats || 0), 0);
-
-  return (
-    <div className="space-y-4">
-      {/* quick totals */}
-      <div className="grid grid-cols-3 gap-3">
-        <MiniStat label={t("Confirmed", "បានបញ្ជាក់")} val={confirmed.length} />
-        <MiniStat label={t("Seats sold", "កៅអីលក់")} val={seats} />
-        <MiniStat label={t("Revenue", "ចំណូល")} val={`$${revenue.toFixed(2)}`} accent />
-      </div>
-
-      {/* filters */}
-      <div className="flex flex-wrap gap-2 items-center">
-        <input
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder={t("Search ref, user or movie…", "ស្វែងរក…")}
-          className="flex-1 min-w-[200px] bg-gray-800 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-1 focus:ring-red-500"
-        />
-        {["ALL", "CONFIRMED", "CANCELLED"].map((f) => (
-          <button
-            key={f}
-            onClick={() => setStatus(f)}
-            className={`text-[11px] px-3 py-2 rounded-lg font-semibold transition ${
-              status === f ? "bg-red-600 text-white" : "bg-gray-800 text-gray-400 hover:text-white"
-            }`}
-          >
-            {f === "ALL" ? t("All", "ទាំងអស់") : f}
-          </button>
-        ))}
-      </div>
-
-      <div className="bg-gray-900 border border-gray-800 rounded-2xl overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead className="text-gray-500 border-b border-gray-800 text-xs">
-              <tr>
-                <th className="text-left py-3 px-4 font-medium">{t("Ref", "លេខ")}</th>
-                <th className="text-left font-medium">{t("Customer", "អតិថិជន")}</th>
-                <th className="text-left font-medium">{t("Movie", "ភាពយន្ត")}</th>
-                <th className="text-left font-medium">{t("Screening", "ការបញ្ចាំង")}</th>
-                <th className="text-center font-medium">{t("Seats", "កៅអី")}</th>
-                <th className="text-center font-medium">{t("Food", "អាហារ")}</th>
-                <th className="text-right font-medium">{t("Total", "សរុប")}</th>
-                <th className="text-center font-medium pr-4">{t("Status", "ស្ថានភាព")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((b) => (
-                <tr key={b.booking_id} className="border-b border-gray-900/70 hover:bg-gray-950/40">
-                  <td className="py-3 px-4 font-mono text-xs text-gray-400">{b.booking_ref}</td>
-                  <td className="text-gray-300">{b.username}</td>
-                  <td className="truncate max-w-[150px]">{b.title}</td>
-                  <td className="text-xs text-gray-400">
-                    {b.show_date} {b.start_time}
-                    <span className="text-gray-600"> · {b.hall_name}</span>
-                  </td>
-                  <td className="text-center">{b.seats}</td>
-                  <td className="text-center text-gray-400">{b.food_items || "—"}</td>
-                  <td className="text-right font-mono text-yellow-400">
-                    ${Number(b.total_price || 0).toFixed(2)}
-                  </td>
-                  <td className="text-center pr-4">
-                    <span
-                      className={`text-[10px] px-2 py-1 rounded-full border ${
-                        b.status === "CONFIRMED"
-                          ? "border-green-600/40 text-green-400 bg-green-600/10"
-                          : "border-gray-700 text-gray-500"
-                      }`}
-                    >
-                      {b.status}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-              {filtered.length === 0 && (
-                <tr>
-                  <td colSpan={8} className="text-center text-gray-500 py-8">
-                    {t("No bookings match.", "រកមិនឃើញការកក់។")}
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/* ---------- Reports ---------- */
-
-// Which sections can be included in a printed report.
-const MiniStat = ({ label, val, accent }) => (
-  <div className="bg-gray-900 border border-gray-800 rounded-xl px-4 py-3">
-    <p className={`text-xl font-extrabold ${accent ? "text-yellow-400" : ""}`}>{val}</p>
-    <p className="text-[11px] text-gray-500">{label}</p>
-  </div>
-);
 
 /* ---------- small helpers ---------- */
 const Spin = () => (

@@ -34,6 +34,7 @@ export default function ReportsPage({ t }) {
   const { report, screenings } = data;
   const tickets = num(report.split.ticketRevenue);
   const food = num(report.split.foodRevenue);
+  const discounts = num(report.split.discounts);
   const sold = report.byHall.reduce((a, h) => a + num(h.seats_sold), 0);
   const offered = report.byHall.reduce((a, h) => a + num(h.seats_offered), 0);
   const printedOn = new Date().toLocaleString();
@@ -89,7 +90,7 @@ export default function ReportsPage({ t }) {
 
         {/* the four numbers that matter, always on top */}
         <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-          <Figure label={t("Total income", "ចំណូលសរុប")} value={money(tickets + food)} />
+          <Figure label={t("Total income", "ចំណូលសរុប")} value={money(tickets + food - discounts)} note={discounts > 0 ? `${t("after discounts of", "ក្រោយបញ្ចុះតម្លៃ")} ${money(discounts)}` : ""} />
           <Figure label={t("From tickets", "ពីសំបុត្រ")} value={money(tickets)} note={`${percent(tickets, tickets + food)}%`} />
           <Figure label={t("From food & drink", "ពីអាហារ")} value={money(food)} note={`${percent(food, tickets + food)}%`} />
           <Figure label={t("Seats filled", "កៅអីពេញ")} value={`${percent(sold, offered)}%`} note={`${sold.toLocaleString()} / ${offered.toLocaleString()}`} />
@@ -145,8 +146,8 @@ export default function ReportsPage({ t }) {
 
         <p className="text-[11px] text-gray-500">
           {t(
-            "Totals at the top count confirmed bookings. Hall, seat, screen and movie figures count booked seats at seat price, before discounts.",
-            "ចំនួនសរុបខាងលើរាប់ការកក់ដែលបានបញ្ជាក់។ តួលេខសាល កៅអី អេក្រង់ និងភាពយន្ត គិតតាមតម្លៃកៅអី មុនបញ្ចុះតម្លៃ។"
+            "Figures count confirmed bookings. Total income is what customers paid; ticket, food, hall, seat, screen and movie figures are list prices, before discounts.",
+            "រាប់តែការកក់ដែលបានបញ្ជាក់។ ចំណូលសរុបជាប្រាក់ដែលអតិថិជនបានបង់ ចំណែកតួលេខផ្សេងទៀតគិតតាមតម្លៃមុនបញ្ចុះតម្លៃ។"
           )}
         </p>
       </div>

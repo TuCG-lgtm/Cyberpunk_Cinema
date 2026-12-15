@@ -69,7 +69,7 @@ router.get('/bookings', async (req, res) => {
   const db = getDb();
   const rows = await db
     .prepare(
-      `SELECT b.booking_id, b.booking_ref, u.username, m.title,
+      `SELECT b.booking_id, b.booking_ref, u.username, u.email, m.title,
               st.show_date, st.start_time, st.screen_type,
               h.hall_name, h.floor,
               b.subtotal, b.discount, b.total_price, b.status, b.created_at,
@@ -86,6 +86,29 @@ router.get('/bookings', async (req, res) => {
        ORDER BY b.created_at DESC`
     )
     .all();
+
+  // seat numbers and food lines, fetched once for all bookings
+  const seats = await db
+    .prepare(
+      `SELECT bs.booking_id, s.seat_row, s.seat_col
+       FROM booking_seats bs
+       JOIN show_seats ss ON ss.show_seat_id = bs.show_seat_id
+       JOIN seats s       ON s.seat_id       = ss.seat_id
+       ORDER BY s.seat_row, s.seat_col`
+    )
+    .all();
+  const food = await db
+    .prepare(
+      `SELECT bc.booking_id, c.name, c.item_size AS "size", bc.quantity, bc.unit_price
+       FROM booking_concessions bc
+       JOIN concessions c ON c.item_id = bc.item_id`
+    )
+    .all();
+
+  const byId = new Map(rows.map((b) => [b.booking_id, Object.assign(b, { seat_labels: [], food: [] })]));
+  for (const s of seats) byId.get(s.booking_id)?.seat_labels.push(`${s.seat_row}${s.seat_col}`);
+  for (const { booking_id, ...line } of food) byId.get(booking_id)?.food.push(line);
+
   res.json(rows);
 });
 
@@ -198,6 +221,12 @@ router.get('/reports', async (req, res) => {
       .get()
   ).s;
 
+  const discounts = (
+    await db
+      .prepare("SELECT COALESCE(SUM(discount),0) AS s FROM bookings WHERE status='CONFIRMED'")
+      .get()
+  ).s;
+
   const topCustomers = await db
     .prepare(
       `SELECT u.username, u.email,
@@ -215,7 +244,7 @@ router.get('/reports', async (req, res) => {
     bySeatType,
     byScreen,
     food,
-    split: { ticketRevenue: ticketRev, foodRevenue: foodRev },
+    split: { ticketRevenue: ticketRev, foodRevenue: foodRev, discounts },
     topCustomers,
   });
 });
