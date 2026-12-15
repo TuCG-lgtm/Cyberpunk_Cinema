@@ -529,7 +529,7 @@ return (
       <div className="cp-glow">
         <div className="cp-clip cp-frame p-[2px]">
           <div
-            className={`cp-clip relative h-[55vh] min-h-[380px] select-none overflow-hidden bg-gray-950 md:h-[620px] ${
+            className={`cp-clip relative h-[55vh] min-h-[480px] select-none overflow-hidden bg-gray-950 md:h-[620px] ${
               dragging ? "cursor-grabbing" : "cursor-grab"
             }`}
             style={{ touchAction: "pan-y" }}
@@ -540,17 +540,28 @@ return (
           >
             {/* slides */}
             {moviesData.trending.map((movie, i) => (
-              <img
+              <div
                 key={movie.id}
-                src={movie.banner || movie.poster}
-                alt={movie.title}
-                draggable={false}
-                className={`pointer-events-none absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ${
+                className={`pointer-events-none absolute inset-0 transition-opacity duration-700 ${
                   i === index ? "opacity-100" : "opacity-0"
                 }`}
-              />
+              >
+                <img
+                  src={movie.banner || movie.poster}
+                  alt=""
+                  aria-hidden="true"
+                  draggable={false}
+                  className="absolute inset-0 h-full w-full scale-125 object-cover opacity-50 blur-2xl md:hidden"
+                />
+                <img
+                  src={movie.banner || movie.poster}
+                  alt={movie.title}
+                  draggable={false}
+                  className="absolute inset-0 h-full w-full object-contain object-top md:object-cover md:object-center"
+                />
+              </div>
             ))}
-            <div className="absolute inset-0 bg-gradient-to-r from-black/90 via-black/45 to-transparent" />
+            <div className="absolute inset-0 hidden bg-gradient-to-r from-black/90 via-black/45 to-transparent md:block" />
             <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
 
             {/* scanlines + moving scan beam */}
@@ -558,7 +569,7 @@ return (
             <div className="cp-beam pointer-events-none absolute inset-x-0 top-0" />
 
             {/* HUD */}
-            <div className="pointer-events-none absolute left-6 top-5 flex items-center gap-2 font-mono text-[11px] tracking-[0.25em] text-cyan-300 sm:left-10">
+            <div className="pointer-events-none absolute left-4 top-4 flex items-center gap-2 bg-black/70 px-2 py-1 font-mono md:left-10 md:top-5 md:bg-transparent md:p-0 text-[11px] tracking-[0.25em] text-cyan-300">
               <span className="cp-blink h-2 w-2 bg-red-500" />
               LIVE // {pad(index + 1)}/{pad(total || 1)}
             </div>
@@ -587,7 +598,7 @@ return (
                   t("Book your seat at CyberpunkCinema.", "កក់កៅអីរបស់អ្នកនៅ CyberpunkCinema។")}
               </p>
 
-              <div className="flex flex-col gap-4 sm:flex-row">
+              <div className="flex flex-wrap gap-2 sm:gap-4">
                 <Link
                   to={heroMovie?.link || (heroMovie ? `/Detail/${heroMovie.id}` : "/Movie")}
                   className="cp-btn cp-btn-red"
